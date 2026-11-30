@@ -1,9 +1,9 @@
 <script lang="ts">
-  // The Campouts page. The campouts themselves live in src/lib/campouts.ts.
-  import { campouts } from "#lib/campouts.ts";
+  // The Events & Campouts page. The list itself lives in src/lib/events.ts.
+  import { events } from "#lib/events.ts";
 
   // Soonest first.
-  const sorted = [...campouts].sort((a, b) => a.start.localeCompare(b.start));
+  const sorted = [...events].sort((a, b) => a.start.localeCompare(b.start));
 
   function day(date: string) {
     // Noon, so the date never slips a day because of time zones.
@@ -15,6 +15,7 @@
   function days(start: string, end: string) {
     const a = day(start);
     const b = day(end);
+    if (start === end) return `${a.getDate()}`;
     if (a.getMonth() !== b.getMonth()) {
       return `${a.getDate()}–${month(end)} ${b.getDate()}`;
     }
@@ -23,33 +24,34 @@
   function weekdays(start: string, end: string) {
     const fmt = (d: string) =>
       day(d).toLocaleDateString("en-US", { weekday: "long" });
+    if (start === end) return fmt(start);
     return `${fmt(start)} to ${fmt(end)}`;
   }
 </script>
 
 <svelte:head>
-  <title>Campouts · Troop 813</title>
+  <title>Events & Campouts · Troop 813</title>
 </svelte:head>
 
 <section class="intro">
-  <h1>Upcoming Campouts</h1>
+  <h1>Upcoming Events & Campouts</h1>
   <p>We camp almost every month. Here's what's coming up.</p>
 </section>
 
 <ul class="list">
-  {#each sorted as campout (campout.start)}
+  {#each sorted as event (event.start + event.name)}
     <li class="card">
       <div class="date">
-        <span class="month">{month(campout.start)}</span>
-        <span class="days">{days(campout.start, campout.end)}</span>
+        <span class="month">{month(event.start)}</span>
+        <span class="days">{days(event.start, event.end)}</span>
       </div>
       <div class="info">
-        <h2>{campout.name}</h2>
+        <h2>{event.name}</h2>
         <p class="meta">
-          {weekdays(campout.start, campout.end)} · {campout.place}
+          {weekdays(event.start, event.end)} · {event.place}
         </p>
-        {#if campout.about}
-          <p>{campout.about}</p>
+        {#if event.about}
+          <p>{event.about}</p>
         {/if}
       </div>
     </li>

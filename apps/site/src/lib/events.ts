@@ -1,16 +1,17 @@
-// The list of upcoming campouts. To add one, copy a { ... } block, paste it,
-// and change the words. Dates are written year-month-day, like "2027-01-15".
-// The Campouts page shows them in date order, soonest first.
+// The list of upcoming events and campouts. To add one, copy a { ... } block,
+// paste it, and change the words. Dates are written year-month-day, like
+// "2027-01-15". For a one-day event, use the same date for start and end.
+// The Events & Campouts page shows them in date order, soonest first.
 
-export type Campout = {
+export type TroopEvent = {
   name: string;
   start: string; // first day, "YYYY-MM-DD"
   end: string; // last day, "YYYY-MM-DD"
   place: string;
-  about?: string; // optional: a sentence about the campout
+  about?: string; // optional: a sentence about it
 };
 
-export const campouts: Campout[] = [
+export const events: TroopEvent[] = [
   {
     name: "Winter Klondike",
     start: "2027-01-22",

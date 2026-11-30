@@ -10,7 +10,7 @@
   <a class="name" href="/">Troop 813</a>
   <nav>
     <a href="/">Home</a>
-    <a href="/campouts">Campouts</a>
+    <a href="/events">Events & Campouts</a>
   </nav>
 </header>
 

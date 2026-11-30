@@ -1,16 +1,8 @@
 <script lang="ts">
   // The home page: a photo on the left; the troop name, a short paragraph and
   // three buttons on the right. On phones the photo goes on top.
-  // The photo is src/lib/hero.webp (git-ignored: it shows Scouts' faces).
-  // To swap it, replace that file. Without it, the troop logo shows instead.
-  import Logo from "#lib/Logo.svelte";
-
-  const found = import.meta.glob<string>("../lib/hero.webp", {
-    eager: true,
-    query: "?url",
-    import: "default",
-  });
-  const photo = Object.values(found)[0];
+  // The photo is src/lib/hero.webp. To swap it, replace that file.
+  import photo from "#lib/hero.webp";
 </script>
 
 <svelte:head>
@@ -18,18 +10,14 @@
 </svelte:head>
 
 <section class="home">
-  <div class="photo" class:no-photo={!photo}>
-    {#if photo}
-      <!-- A blurred copy fills any space around the photo. -->
-      <img class="backdrop" src={photo} alt="" aria-hidden="true" />
-      <img
-        class="main"
-        src={photo}
-        alt="Troop 813 Scouts in uniform, together on a stage"
-      />
-    {:else}
-      <Logo size="min(22rem, 70%)" />
-    {/if}
+  <div class="photo">
+    <!-- A blurred copy fills any space around the photo. -->
+    <img class="backdrop" src={photo} alt="" aria-hidden="true" />
+    <img
+      class="main"
+      src={photo}
+      alt="Troop 813 Scouts in uniform, together on a stage"
+    />
   </div>
 
   <div class="words">
@@ -56,22 +44,18 @@
     /* Full width: the photo touches the edges of the screen. */
     width: 100vw;
     margin-left: calc(50% - 50vw);
-    margin-bottom: -4rem;
-    /* Fill the screen below the top bar (4rem tall). */
-    min-height: calc(100dvh - 4rem);
+    /* Fill the space between the top bar and the footer. */
+    flex: 1;
+  }
+  /* No gap under the landing page: the photo meets the footer. */
+  :global(main):has(.home) {
+    padding-bottom: 0;
   }
   .photo {
     position: relative;
     align-self: stretch;
     overflow: hidden;
     background: oklch(16% 0.005 300);
-  }
-  .no-photo {
-    display: grid;
-    place-items: center;
-    padding: 2.5rem 1rem;
-    background: var(--fill);
-    color: var(--fill-ink);
   }
   .photo img {
     display: block;

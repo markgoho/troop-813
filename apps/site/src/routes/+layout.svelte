@@ -6,24 +6,32 @@
   let { children }: { children: Snippet } = $props();
 </script>
 
-<header class="topbar">
-  <a class="name" href="/">Troop 813</a>
-  <nav>
-    <a href="/events">Coming up</a>
-    <a href="/visit">Visit</a>
-    <a href="/about">About</a>
-  </nav>
-</header>
+<div class="page">
+  <header class="topbar">
+    <a class="name" href="/">Troop 813</a>
+    <nav>
+      <a href="/events">Coming up</a>
+      <a href="/visit">Visit</a>
+      <a href="/about">About</a>
+    </nav>
+  </header>
 
-<main>
-  {@render children()}
-</main>
+  <main>
+    {@render children()}
+  </main>
 
-<footer class="footer">
-  <p>Troop 813 · Scouts BSA · Spencerport, NY</p>
-</footer>
+  <footer class="footer">
+    <p>Troop 813 · Scouts BSA · Spencerport, NY</p>
+  </footer>
+</div>
 
 <style>
+  /* The footer sits at the bottom of the screen even on short pages. */
+  .page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
   .topbar {
     display: flex;
     min-height: 4rem;
@@ -60,6 +68,10 @@
     text-decoration: underline;
   }
   main {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
     max-width: 52rem;
     margin: 0 auto;
     padding: 0 1.25rem 4rem;

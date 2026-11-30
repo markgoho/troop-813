@@ -1,4 +1,0 @@
-# The front-page photo shows Scouts' faces. It stays out of the public repo
-# until families have agreed to it being online; without it, the front page
-# shows the troop logo instead (src/routes/+page.svelte).
-src/lib/hero.webp

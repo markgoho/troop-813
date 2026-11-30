@@ -26,6 +26,7 @@
 <style>
   .topbar {
     display: flex;
+    min-height: 4rem;
     align-items: baseline;
     justify-content: space-between;
     gap: 1rem;

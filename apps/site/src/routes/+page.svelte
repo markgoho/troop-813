@@ -12,7 +12,13 @@
 
 <section class="home">
   <div class="photo">
-    <img src={photo} alt="Troop 813 Scouts in uniform, together on a stage" />
+    <!-- A blurred copy fills any space around the photo. -->
+    <img class="backdrop" src={photo} alt="" aria-hidden="true" />
+    <img
+      class="main"
+      src={photo}
+      alt="Troop 813 Scouts in uniform, together on a stage"
+    />
   </div>
 
   <div class="words">
@@ -40,17 +46,29 @@
     width: 100vw;
     margin-left: calc(50% - 50vw);
     margin-bottom: -4rem;
+    /* Fill the screen below the top bar (4rem tall). */
+    min-height: calc(100dvh - 4rem);
   }
   .photo {
+    position: relative;
     align-self: stretch;
-    /* Almost black, like the stage behind the Scouts, so any space above or
-       below the photo blends in. */
+    overflow: hidden;
     background: oklch(16% 0.005 300);
   }
   .photo img {
     display: block;
     width: 100%;
     height: 100%;
+  }
+  .photo .backdrop {
+    position: absolute;
+    inset: 0;
+    object-fit: cover;
+    filter: blur(28px) brightness(0.55);
+    transform: scale(1.15);
+  }
+  .photo .main {
+    position: relative;
     /* Always show the whole photo, so nobody gets cut off. */
     object-fit: contain;
   }

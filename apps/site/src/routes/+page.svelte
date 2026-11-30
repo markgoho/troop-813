@@ -24,7 +24,7 @@
       every month, even in the snow.
     </p>
     <div class="buttons">
-      <a class="button primary" href="/events">Coming up</a>
+      <a class="button" href="/events">Coming up</a>
       <a class="button" href="/visit">Come visit</a>
       <a class="button" href="/about">About us</a>
     </div>
@@ -94,13 +94,6 @@
   }
   .button:hover {
     background: var(--accent-soft);
-  }
-  .button.primary {
-    background: var(--fill);
-    color: var(--fill-ink);
-  }
-  .button.primary:hover {
-    background: var(--fill-hover);
   }
   /* On phones: photo on top, everything else underneath. */
   @media (max-width: 48rem) {

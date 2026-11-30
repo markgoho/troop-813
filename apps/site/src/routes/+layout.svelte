@@ -8,7 +8,10 @@
 
 <header class="topbar">
   <a class="name" href="/">Troop 813</a>
-  <span class="place">Spencerport, NY</span>
+  <nav>
+    <a href="/">Home</a>
+    <a href="/campouts">Campouts</a>
+  </nav>
 </header>
 
 <main>
@@ -38,9 +41,20 @@
     color: inherit;
     text-decoration: none;
   }
-  .place {
-    font-size: 0.875rem;
-    opacity: 0.85;
+  nav {
+    display: flex;
+    gap: 1.25rem;
+  }
+  nav a {
+    font-family: var(--display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: inherit;
+    text-decoration: none;
+  }
+  nav a:hover {
+    text-decoration: underline;
   }
   main {
     max-width: 52rem;

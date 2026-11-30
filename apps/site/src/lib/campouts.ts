@@ -25,6 +25,6 @@ export const campouts: Campout[] = [
     end: "2027-03-22",
     place: "Camp Cutler, Naples, NY",
     about:
-      "A long weekend in the cabins! Scouts also take ILST (Introduction to Leadership Skills for Troops) and learn how to lead the troop.",
+      "A long weekend of fun and hanging out in the cabins! We'll also complete ILST (Introduction to Leadership Skills for Troops) and learn how to lead.",
   },
 ];

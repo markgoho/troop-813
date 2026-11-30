@@ -35,7 +35,7 @@
 
 <section class="intro">
   <h1>Upcoming Events & Campouts</h1>
-  <p>We camp almost every month. Here's what's coming up.</p>
+  <p>Campouts, service projects, and more. Here's what's coming up.</p>
 </section>
 
 <ul class="list">

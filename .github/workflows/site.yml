@@ -1,0 +1,89 @@
+# The troop website (apps/site): check, then build and deploy it to the
+# `site` Hosting target (troop-813.web.app) with the pinned Firebase CLI.
+# Separate from web.yml so a website edit never redeploys HQ or Firestore
+# config, and an HQ edit never redeploys the website.
+name: site
+
+on:
+  push:
+    branches: [trunk]
+    paths:
+      - apps/site/**
+      - package.json
+      - bun.lock
+      - firebase.json
+      - .firebaserc
+      - .github/workflows/site.yml
+  workflow_dispatch: {}
+
+# Queue, never cancel: a deploy is never cut off halfway (ADR 0005).
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  ORIGIN: https://troop-813.web.app
+
+# Deploy steps run only when the repo variable DEPLOY_ENABLED is "true", like
+# the other workflows.
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only the website's own checks: it has no Go, Firestore or emulators.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run --filter site check
+
+      - name: Lint
+        run: bun run --filter site lint
+
+      - name: Format
+        run: bun fmt --check apps/site
+
+      - name: Build
+        run: bun run --filter site build
+
+      - name: Authenticate to Google Cloud (WIF)
+        if: vars.DEPLOY_ENABLED == 'true'
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: troop-813
+          workload_identity_provider: projects/1003933813667/locations/global/workloadIdentityPools/github/providers/github
+          service_account: deploy@troop-813.iam.gserviceaccount.com
+
+      - name: Deploy Hosting
+        if: vars.DEPLOY_ENABLED == 'true'
+        run: >-
+          node_modules/.bin/firebase deploy
+          --project troop-813
+          --only hosting:site
+          --non-interactive
+
+      - name: Smoke test the site
+        if: vars.DEPLOY_ENABLED == 'true'
+        run: |
+          check() {
+            reason="/ did not serve the troop website"
+            curl -fsS "$ORIGIN/" | grep -q 'Troop 813 · Spencerport, NY' || return 1
+            reason="/events did not serve the events page"
+            curl -fsS "$ORIGIN/events" | grep -q 'Upcoming Events' || return 1
+          }
+          for attempt in $(seq 1 15); do
+            if check; then echo "smoke ok (attempt $attempt)"; exit 0; fi
+            sleep 4
+          done
+          echo "::error::$reason"
+          exit 1

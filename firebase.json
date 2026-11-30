@@ -7,15 +7,56 @@
       "rewrites": [
         {
           "source": "/api/**",
-          "run": { "serviceId": "api", "region": "us-east1" }
+          "run": {
+            "serviceId": "api",
+            "region": "us-east1"
+          }
         },
-        { "source": "/_app/**", "destination": "/_app/missing" },
-        { "source": "**", "destination": "/200.html" }
+        {
+          "source": "/_app/**",
+          "destination": "/_app/missing"
+        },
+        {
+          "source": "**",
+          "destination": "/200.html"
+        }
       ],
       "headers": [
         {
           "source": "**",
-          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/_app/immutable/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "site",
+      "public": "apps/site/build",
+      "ignore": ["**/.*"],
+      "cleanUrls": true,
+      "trailingSlash": false,
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
         },
         {
           "source": "/_app/immutable/**",
@@ -36,10 +77,27 @@
   },
   "emulators": {
     "singleProjectMode": false,
-    "firestore": { "host": "127.0.0.1", "port": 21000, "websocketPort": 21001 },
-    "auth": { "host": "127.0.0.1", "port": 21002 },
-    "hub": { "host": "127.0.0.1", "port": 21003 },
-    "logging": { "host": "127.0.0.1", "port": 21004 },
-    "ui": { "enabled": true, "host": "127.0.0.1", "port": 21005 }
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 21000,
+      "websocketPort": 21001
+    },
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 21002
+    },
+    "hub": {
+      "host": "127.0.0.1",
+      "port": 21003
+    },
+    "logging": {
+      "host": "127.0.0.1",
+      "port": 21004
+    },
+    "ui": {
+      "enabled": true,
+      "host": "127.0.0.1",
+      "port": 21005
+    }
   }
 }

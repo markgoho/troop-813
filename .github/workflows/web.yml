@@ -6,7 +6,8 @@ on:
   push:
     branches: [trunk]
     paths:
-      - apps/**
+      # apps/site has its own workflow (site.yml).
+      - apps/hq/**
       - scripts/**
       - package.json
       - bun.lock
@@ -70,7 +71,7 @@ jobs:
 
       - name: Build HQ
         if: vars.DEPLOY_ENABLED == 'true'
-        run: bun run build
+        run: bun run --filter hq build
 
       - name: Deploy Hosting, rules and indexes
         if: vars.DEPLOY_ENABLED == 'true'

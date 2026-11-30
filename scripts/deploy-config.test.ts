@@ -25,6 +25,8 @@ interface Workflow {
 const SERVICE = "api";
 const REGION = "us-east1";
 const SITE = "troop-813-hq";
+// The troop website (apps/site) is the project's default Hosting site.
+const WEBSITE = "troop-813";
 const WIF_PROVIDER =
   "projects/1003933813667/locations/global/workloadIdentityPools/github/providers/github";
 
@@ -53,6 +55,36 @@ describe("Hosting", () => {
     const rc = await json(".firebaserc");
     expect(rc.projects.default).toBe("troop-813");
     expect(rc.targets["troop-813"].hosting.hq).toEqual([SITE]);
+  });
+
+  test("serves the troop website build on the troop-813 site, with clean URLs", async () => {
+    const config = await json("firebase.json");
+    const site = config.hosting.find(
+      (h: { target: string }) => h.target === "site",
+    );
+    expect(site.public).toBe("apps/site/build");
+    // adapter-static writes events.html; links say /events.
+    expect(site.cleanUrls).toBe(true);
+    expect(site.rewrites).toBeUndefined();
+
+    const rc = await json(".firebaserc");
+    expect(rc.targets["troop-813"].hosting.site).toEqual([WEBSITE]);
+
+    const wf = await yaml(".github/workflows/site.yml");
+    expect(wf.env.ORIGIN).toBe(`https://${WEBSITE}.web.app`);
+    const source = await text(".github/workflows/site.yml");
+    expect(source).toContain("--only hosting:site");
+  });
+
+  test("the website and HQ deploy from separate, non-overlapping workflows", async () => {
+    const site = await yaml(".github/workflows/site.yml");
+    const web = await yaml(".github/workflows/web.yml");
+    expect(site.on.push.paths).toContain("apps/site/**");
+    expect(web.on.push.paths).not.toContain("apps/**");
+    expect(web.on.push.paths).not.toContain("apps/site/**");
+    expect(web.on.push.paths).toContain("apps/hq/**");
+    const webSource = await text(".github/workflows/web.yml");
+    expect(webSource).not.toContain("hosting:site");
   });
 
   test("Terraform owns that site and lists it as an authorized domain", async () => {
@@ -92,7 +124,7 @@ describe("Cloud Run", () => {
 });
 
 describe("workflows", () => {
-  const files = ["api.yml", "web.yml", "terraform.yml"];
+  const files = ["api.yml", "web.yml", "site.yml", "terraform.yml"];
 
   test.each(files)(
     "%s runs on trunk only, queued and never cancelled, one job",
@@ -132,7 +164,7 @@ describe("workflows", () => {
   test("the deploy SA the workflows use is the one Terraform creates", async () => {
     const all = await tf();
     expect(all).toContain(`account_id   = "deploy"`);
-    for (const file of ["api.yml", "web.yml"]) {
+    for (const file of ["api.yml", "web.yml", "site.yml"]) {
       const wf = await yaml(`.github/workflows/${file}`);
       const auth = Object.values(wf.jobs)[0]!.steps.find((s) =>
         s.uses?.startsWith("google-github-actions/auth@"),

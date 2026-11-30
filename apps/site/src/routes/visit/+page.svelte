@@ -47,8 +47,8 @@
   <section class="card">
     <h2>Who can join</h2>
     <p>
-      You don't need any camping experience. We'll teach you everything you need
-      to know.
+      Troop 813 is for youth ages 11 to 17. You don't need any camping
+      experience. We'll teach you everything you need to know.
     </p>
   </section>
 

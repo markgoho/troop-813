@@ -43,15 +43,16 @@
   }
   .photo {
     align-self: stretch;
-    background: oklch(20% 0.02 355);
+    /* Almost black, like the stage behind the Scouts, so any space above or
+       below the photo blends in. */
+    background: oklch(16% 0.005 300);
   }
   .photo img {
     display: block;
     width: 100%;
     height: 100%;
-    /* Fill the space; if it has to trim, trim the top and bottom. */
-    object-fit: cover;
-    object-position: center;
+    /* Always show the whole photo, so nobody gets cut off. */
+    object-fit: contain;
   }
   .words {
     display: grid;

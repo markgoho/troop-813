@@ -48,7 +48,8 @@
       <div class="info">
         <h2>{event.name}</h2>
         <p class="meta">
-          {weekdays(event.start, event.end)} · {event.place}
+          {weekdays(event.start, event.end)} · {event.place ??
+            "Location coming soon"}
         </p>
         {#if event.about}
           <p>{event.about}</p>

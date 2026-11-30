@@ -7,7 +7,7 @@ export type TroopEvent = {
   name: string;
   start: string; // first day, "YYYY-MM-DD"
   end: string; // last day, "YYYY-MM-DD"
-  place: string;
+  place?: string; // optional: leave it out if you don't know yet
   about?: string; // optional: a sentence about it
 };
 
@@ -27,5 +27,12 @@ export const events: TroopEvent[] = [
     place: "Camp Cutler, Naples, NY",
     about:
       "Cabins, friends, and a long weekend of fun! We'll also complete ILST (Introduction to Leadership Skills for Troops) to build our leadership skills.",
+  },
+  {
+    name: "Court of Honor",
+    start: "2027-02-22",
+    end: "2027-02-22",
+    about:
+      "Come celebrate with us! We'll recognize Scouts for the ranks and merit badges they've earned. Families are welcome.",
   },
 ];

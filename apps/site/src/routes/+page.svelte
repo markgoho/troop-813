@@ -42,20 +42,17 @@
   .home {
     display: grid;
     grid-template-columns: 1.2fr 1fr;
-    gap: 3rem;
     align-items: center;
-    /* A bit wider than the other pages. */
-    width: min(72rem, 100vw - 2.5rem);
-    margin-left: 50%;
-    transform: translateX(-50%);
-    min-height: calc(100dvh - 4rem - 4rem);
-    padding: 2.5rem 0 0;
+    /* Full width: the photo touches the edges of the screen. */
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-bottom: -4rem;
+    min-height: calc(100dvh - 4rem);
   }
   .photo {
     position: relative;
     align-self: stretch;
     min-height: 28rem;
-    border-radius: 16px;
     background-color: oklch(30% 0.05 355);
     background-size: cover;
     background-position: center;
@@ -79,6 +76,8 @@
   .words {
     display: grid;
     gap: 0.75rem;
+    max-width: 32rem;
+    padding: 2.5rem 3rem;
   }
   h1 {
     font-size: clamp(3.5rem, 8vw, 5.5rem);
@@ -126,12 +125,13 @@
   @media (max-width: 48rem) {
     .home {
       grid-template-columns: 1fr;
-      gap: 1.5rem;
       min-height: 0;
-      padding-top: 1.25rem;
     }
     .photo {
-      min-height: 16rem;
+      min-height: 18rem;
+    }
+    .words {
+      padding: 1.5rem 1.25rem 2.5rem;
     }
   }
 </style>

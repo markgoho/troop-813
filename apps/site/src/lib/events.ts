@@ -35,4 +35,10 @@ export const events: TroopEvent[] = [
     about:
       "Come celebrate with us! We'll recognize Scouts for the ranks and merit badges they've earned. Families are welcome.",
   },
+  {
+    name: "May Campout",
+    start: "2027-05-21",
+    end: "2027-05-23",
+    about: "Save the date! We're still planning this one, so check back soon.",
+  },
 ];

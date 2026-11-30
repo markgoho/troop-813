@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Scouts** (Scouts BSA, ages 11–17, ~30 on the Roster) at the Monday Meeting, using the **Meeting Kiosk** on one shared troop Pixel Tablet. Each Scout confirms who they are (records Attendance), answers RSVPs for upcoming Events, then hands the tablet to the Scout the Kiosk names (Handoff). Short, one-at-a-time sessions.
+- **Scouts** (Scouts BSA, ages 11–17, ~30 on the Roster) at the Monday Meeting, using the **Meeting Kiosk** on one shared troop Pixel Tablet on a stand inside the lodge. Each Scout confirms who they are (records Attendance), answers RSVPs for upcoming Events, on arrival, then walks away. Short, one-at-a-time sessions.
 - **Leaders** on their own phones (Leader screens: Tonight / Roster / Events / Meetings). They watch and fix tonight's Meeting live, manage the Roster and Events, backfill past Meetings, set RSVPs and check per-Scout history.
 - **Admin**: the one Leader who unlocks the Kiosk on the tablet (Google sign-in, then Start today's Meeting) and grants Leader access (Access tab).
 - **Parents** who sign in see only a waiting page. Parent screens are planned for later, not built.
@@ -19,22 +19,22 @@ Troop 813 HQ records who comes to Monday Meetings and who's going to upcoming Ev
 
 ## Positioning
 
-Capture happens in the room, by the Scouts themselves: the tablet passes Scout to Scout via a server-held, randomized Handoff chain, so Attendance and RSVPs are collected without a Leader with a clipboard. Leaders supervise and correct from their phones, live.
+Capture happens in the room, by the Scouts themselves: each checks in at a tablet on a stand as they come in, so Attendance and RSVPs are collected without a Leader with a clipboard. Leaders supervise and correct from their phones, live.
 
 ## Operating Context
 
 - Meetings: Mondays 7:00–8:30pm at the Troop 92 lodge in Spencerport, NY.
-- Kiosk: installed PWA, fullscreen, app-pinned with an Android PIN (`docs/kiosk-tablet-setup.md`). Docked or plugged in before the Meeting; during it the tablet may be handed around or left on its stand, so **orientation varies: Kiosk must work in both landscape and portrait.**
+- Kiosk: installed PWA, fullscreen, app-pinned with an Android PIN (`docs/kiosk-tablet-setup.md`). Docked or plugged in before the Meeting; it stays on its stand, and **the orientation isn't fixed: Kiosk must work in both landscape and portrait.**
 - Kiosk sleeps after 30 min idle ("Kiosk asleep, ask a Leader") and expires 22:00 America/New_York; a Leader wakes it from a phone (Wake Kiosk). Screen is held awake.
 - Leader screens: Leaders' phones, during the Meeting (live view) and afterwards.
 - Single route on the tablet; Back is harmless; no Leader actions on the tablet.
 
 ## Capabilities and Constraints
 
-- Spec: [#17 Meeting Kiosk MVP](https://github.com/markgoho/troop-813/issues/17). ADRs `docs/adr/0001`–`0005`. Vocabulary: root `GLOSSARY.md` (Scout, Leader, Admin, Parent, Roster, Meeting, Event, Campout, Attendance, RSVP, HQ, Meeting Kiosk, Handoff); use these terms, avoid their listed alternatives.
+- Spec: [#17 Meeting Kiosk MVP](https://github.com/markgoho/troop-813/issues/17). ADRs `docs/adr/0001`–`0006` (0006 replaces the spec's Handoff). Vocabulary: root `GLOSSARY.md` (Scout, Leader, Admin, Parent, Roster, Meeting, Event, Campout, Attendance, RSVP, HQ, Meeting Kiosk); use these terms, avoid their listed alternatives.
 - SvelteKit 5 static PWA (`apps/hq`), Go API on Cloud Run as the only Firestore writer, live reads via `onSnapshot`.
-- Kiosk RSVP answers: Going / Not going / Ask me next week; at the last Meeting before an Event, "Not sure" plus a last-chance reminder. Summary with Change, then "Done, pass the tablet on".
-- Copy fixed by the spec (e.g. Handoff prompt, last-chance reminder, data notice, "Kiosk asleep, ask a Leader") stays as specified. Visual work must not change behaviour.
+- Kiosk RSVP answers: Going / Not going / Ask me next week; at the last Meeting before an Event, "Not sure" plus a last-chance reminder. Summary with Change, then "Done".
+- Copy fixed by the spec (e.g. last-chance reminder, data notice, "Kiosk asleep, ask a Leader") stays as specified. Visual work must not change behaviour.
 - Names on the Kiosk: first name, plus last initial only when two active Scouts share a first name.
 - Kiosk RSVP strings added by user decision 2026-11-09, beyond spec #17: the summary heading "<Scout>'s answers" (was "Your answers"), a quiet "n of N" counter on each RSVP question card, and a "You're checked in" tick line on the summary (reaching the RSVP stage means the check-in call succeeded, or a reload found the Scout in the Meeting's checkedIn).
 - Roster Delete is offered only while a Scout has no Attendance or RSVPs (typo entries); Scouts with history show Edit and Deactivate only. User decision 2026-11-08, amending spec #17 story 64 (which showed a disabled Delete with a reason). The server's `in_use` rule is unchanged.
@@ -46,7 +46,7 @@ Capture happens in the room, by the Scouts themselves: the tablet passes Scout t
 - **Logo** (must be used): circular single-line badge, black line art: two outer rings around mountains, crescent moon, stars, pine trees, a tent and campfire, with "TROOP 813" lettered along the bottom arc. Monoline, hand-drawn feel.
 - **Troop colour: burgundy.** A troop flyer uses `#7a004b`; the troop's usual burgundy is a bit darker than that (exact value not fixed). The manifest's `#1f4d2b` green is a placeholder, not a troop colour.
 - **Pinned look (2026-11-08):** the prototypes on branches `prototype/kiosk-flow` and `prototype/leader-screens` (see [#34](https://github.com/markgoho/troop-813/issues/34)), with troop burgundy replacing the prototype's green accent; green stays only as a success/"Going" state. The user rejected the impeccable direction roll (and its safer re-roll) in favour of this.
-- The Kiosk must not feel like a wall of names: the Handoff (one name, big) is the main experience; the name list (required by the spec) stays secondary.
+- The name list is the Kiosk's resting screen, all names on one screen without scrolling (ADR 0006, 2026-11-30; replaces the 2026-11-08 "Handoff is the main experience"). After it, one question per screen, with the Scout's name big on the confirm.
 
 ## Evidence on Hand
 
@@ -55,10 +55,10 @@ Capture happens in the room, by the Scouts themselves: the tablet passes Scout t
 
 ## Product Principles
 
-1. The Kiosk flow must be obvious to an 11-year-old holding it for the first time, with no Leader explaining it.
+1. The Kiosk flow must be obvious to an 11-year-old walking up to it for the first time, with no Leader explaining it.
 2. Never lose or double-count Attendance: state is on the server, the UI reflects it, and walking away is safe.
 3. Leaders glance, then act: status first, fixes one tap away, every fix reversible and explained.
-4. Scouts holding the tablet get no power beyond their own check-in and RSVPs.
+4. Scouts at the tablet get no power beyond their own check-in and RSVPs.
 5. Youth privacy: minimum data, no names outside the app.
 
 ## Accessibility & Inclusion

@@ -4,12 +4,12 @@
   // saved answer), then a summary with a Change button on each Event.
   // Going / Not going save; "Ask me next week" (or "Not sure" at the last
   // Meeting before the Event) saves nothing, and walking away never counts as
-  // an answer. "Done, pass the tablet on" hands back to the Handoff.
+  // an answer. Done goes back to the name list. The tablet stays on its stand,
+  // so "I'm not <Scout>" lets whoever walks up next out of someone else's cards.
   //
   // With nothing pending the Scout still sees the summary of their answers
   // (story 30); only when there are no upcoming Events at all is there no
-  // stage: onDone() right away. A reloaded Kiosk (`resume`) skips the
-  // summary too: it only brings the stage back while cards are pending.
+  // stage: onDone() right away.
   // The cards are fixed when the data first loads, so answering one doesn't
   // reshuffle the rest.
   import Check from "phosphor-svelte/lib/Check";
@@ -30,8 +30,8 @@
     live,
     meetingId,
     scout,
-    resume = false,
     onDone,
+    onNotMe,
     onExpired,
     onAsleep,
     onScreen,
@@ -42,10 +42,10 @@
     meetingId: string;
     /** The Scout who just checked in. */
     scout: NameListEntry;
-    /** A reloaded Kiosk resuming: with nothing pending, skip the stage (no summary). */
-    resume?: boolean;
-    /** The Scout is finished: on to the Handoff. */
+    /** The Scout is finished: back to the name list. */
     onDone: () => void;
+    /** Someone else is at the Kiosk: back to the name list, nothing saved. */
+    onNotMe: () => void;
     /** The server says the session is over (22:00 or replaced). */
     onExpired: () => void;
     /** Which card is showing (the Kiosk's tap guard keys off changes). */
@@ -78,11 +78,9 @@
     queue = pendingEvents(docsOf($events), docsOf($mine), meetingId).map(
       (e) => e.id,
     );
-    // Nothing to ask: skip the stage when there are no upcoming Events at
-    // all, or on a reload resume. Otherwise the summary shows (story 30).
-    const none = resume
-      ? queue.length === 0
-      : upcomingEvents(docsOf($events), meetingId).length === 0;
+    // No upcoming Events at all: skip the stage. With some, all answered, the
+    // summary still shows (story 30).
+    const none = upcomingEvents(docsOf($events), meetingId).length === 0;
     if (none) onDone();
   });
 
@@ -148,9 +146,7 @@
 <div class="rsvp">
   {#if failed}
     <p role="alert" class="alert">Couldn't load the Events.</p>
-    <button type="button" class="primary" onclick={onDone}>
-      Done, pass the tablet on
-    </button>
+    <button type="button" class="primary" onclick={onDone}> Done </button>
   {:else if !loaded || queue === null}
     <p class="status" role="status">Loading…</p>
   {:else if current}
@@ -227,8 +223,11 @@
         </li>
       {/each}
     </ul>
-    <button type="button" class="primary" onclick={onDone}>
-      Done, pass the tablet on
+    <button type="button" class="primary" onclick={onDone}> Done </button>
+  {/if}
+  {#if loaded && queue !== null && !failed}
+    <button type="button" class="not-me" disabled={saving} onclick={onNotMe}>
+      I'm not {scout.label}
     </button>
   {/if}
 </div>
@@ -257,6 +256,10 @@
     .head {
       min-height: 13.5rem;
     }
+  }
+  .not-me {
+    align-self: start;
+    margin-top: auto; /* away from the answers: not a near-miss for "Not going" */
   }
   .progress {
     color: var(--muted);

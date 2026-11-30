@@ -33,7 +33,7 @@ describe("Kiosk tap guard", () => {
     live.eventsStore.set(ready([]));
     live.rsvpsStore.set(ready([]));
     const store = live.meetingStore(TODAY);
-    store.set(meeting(TODAY, { handoffOrder: ["s1", "s2"] }));
+    store.set(meeting(TODAY));
     render(Kiosk, {
       session: fakeSession(kioskUser, {}),
       api: fakeApi({ kioskCheckIn }),
@@ -63,31 +63,27 @@ describe("Kiosk tap guard", () => {
     expect(kioskCheckIn).toHaveBeenCalledOnce();
   });
 
-  test("the Handoff's full-width Yes ignores a tap meant for the screen before", async () => {
+  test("a name tile ignores a tap meant for the screen before", async () => {
     const { kioskCheckIn, store } = await setup();
     click("Rowan");
     await vi.advanceTimersByTimeAsync(400);
     click("Yes, I'm Rowan");
     await vi.advanceTimersByTimeAsync(0);
-    store.set(
-      meeting(TODAY, { handoffOrder: ["s1", "s2"], checkedIn: { s1: "a1" } }),
-    );
+    store.set(meeting(TODAY, { checkedIn: { s1: "a1" } }));
+    await tick();
+    expect(kioskCheckIn).toHaveBeenCalledOnce();
+
+    click("Avery");
     await tick();
     expect(
-      screen.getByRole("heading", { name: "Pass the tablet to Avery" }),
-    ).toBeInTheDocument();
-    kioskCheckIn.mockClear();
-
-    click("Yes");
-    await tick();
-    expect(kioskCheckIn).not.toHaveBeenCalled();
+      screen.queryByRole("heading", { name: "Are you Avery?" }),
+    ).toBeNull();
 
     await vi.advanceTimersByTimeAsync(400);
-    click("Yes");
+    click("Avery");
     await tick();
-    expect(kioskCheckIn).toHaveBeenCalledWith({
-      scoutId: "s2",
-      method: "handoff",
-    });
+    expect(
+      screen.getByRole("heading", { name: "Are you Avery?" }),
+    ).toBeInTheDocument();
   });
 });

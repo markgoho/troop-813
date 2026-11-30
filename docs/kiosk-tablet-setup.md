@@ -12,11 +12,11 @@ Checklist for the troop Pixel Tablet as the Meeting Kiosk ([#32](https://github.
 
 ## Before each Meeting
 
-1. Dock or plug in the tablet. Switch to the Kiosk user and unlock with the PIN.
+1. Put the tablet on its stand inside the lodge door and plug it in. Switch to the Kiosk user and unlock with the PIN.
 2. Open the installed HQ app and go to `/kiosk`.
 3. The Admin unlocks the Kiosk, then taps **Start today's Meeting**. Confirm the Kiosk start screen shows.
 4. Pin it: swipe up and hold for Overview, tap the HQ icon above its preview, tap **Pin**.
-5. Check: swipe down does nothing, Back stays on the Kiosk. Hand the tablet to the first Scout.
+5. Check: swipe down does nothing, Back stays on the Kiosk. Leave it on the name list.
 
 ## After the Meeting
 

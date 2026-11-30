@@ -52,9 +52,5 @@ The troop's sign-in app. It holds the Meeting Kiosk and the Leader screens, and 
 _Avoid_: Portal, the app, the kiosk app
 
 **Meeting Kiosk**:
-The shared-tablet screen a Leader unlocks at a Meeting so Scouts can record Attendance and RSVP in turn.
+The shared tablet on a stand inside the lodge, unlocked by the Admin, where each Scout records Attendance and RSVPs on arrival.
 _Avoid_: Attendance page, check-in app
-
-**Handoff**:
-The step where the Meeting Kiosk names a specific Scout for the current Scout to find and pass the tablet to.
-_Avoid_: Pass-off, relay

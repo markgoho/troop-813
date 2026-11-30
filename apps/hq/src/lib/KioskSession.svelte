@@ -11,8 +11,9 @@
   // lastActivityAt, onSnapshot delivers it, and the list is back with nobody
   // touching the tablet.
   //
-  // The name list stays mounted while asleep (just hidden), so a Scout who
-  // was mid-confirm when the tablet slept finds their screen again.
+  // The name list stays mounted while asleep (just hidden). Its walk-away
+  // timer has long since returned it to the list by then, unless the server
+  // put the Kiosk to sleep mid-screen.
   import { tick } from "svelte";
   import type { Api } from "./api";
   import { asleep } from "./kiosk-flow";
@@ -51,7 +52,7 @@
   );
 
   // Tap guard: a double or laggy tap on one screen's button lands on the
-  // next screen's button in the same spot (RSVP "Done" -> Handoff "Yes") and
+  // next screen's button in the same spot (RSVP "Done" -> a name tile) and
   // would act for the wrong Scout. For `settle.ms` after the screen changes,
   // clicks are swallowed in the capture phase, before any button sees them.
   // Nothing changes visually; keyboard Enter after the window works as usual.

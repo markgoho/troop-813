@@ -2,8 +2,9 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { Timestamp } from "firebase/firestore";
 import { tick } from "svelte";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { settle } from "./KioskSession.svelte";
+import { idle } from "./KioskNameList.svelte";
 import Kiosk from "./Kiosk.svelte";
 import { ApiError } from "./api";
 import type { Event, Meeting, RSVP, RSVPAnswer } from "./contract.gen";
@@ -22,7 +23,6 @@ const kioskUser: SignedInUser = {
 };
 
 const roster = [scout("s1", "Avery", "Quill"), scout("s2", "Rowan", "Fenwick")];
-const order = ["s2", "s1"];
 
 const ev = (
   id: string,
@@ -79,9 +79,7 @@ function setup(
   live.scoutsStore.set(ready(roster));
   live.eventsStore.set(ready(evs));
   live.rsvpsStore.set(ready(rsvps));
-  live
-    .meetingStore(TODAY)
-    .set(meeting(TODAY, { handoffOrder: order, ...meetingFields }));
+  live.meetingStore(TODAY).set(meeting(TODAY, meetingFields));
   const session = fakeSession(kioskUser);
   render(Kiosk, { session, api, live, now });
   return { api, live, session, kioskCheckIn, kioskSetRsvp };
@@ -234,16 +232,13 @@ describe("Kiosk RSVP cards", () => {
     expect(
       await screen.findByRole("heading", { name: "Rowan's answers" }),
     ).toBeInTheDocument();
+    await click("Done");
     expect(
-      screen.queryByRole("heading", { name: "Pass the tablet to Avery" }),
-    ).toBeNull();
-    await click("Done, pass the tablet on");
-    expect(
-      await screen.findByRole("heading", { name: "Pass the tablet to Avery" }),
+      await screen.findByRole("heading", { name: "Tap your name to check in" }),
     ).toBeInTheDocument();
   });
 
-  test("with no upcoming Events at all, goes straight to the Handoff", async () => {
+  test("with no upcoming Events at all, goes straight back to the name list and says so", async () => {
     // One cancelled, one already begun.
     setup({}, [
       ev("jan", "Klondike Derby", "2027-01-23", "2027-01-23", {
@@ -254,7 +249,7 @@ describe("Kiosk RSVP cards", () => {
     await checkInRowan();
 
     expect(
-      await screen.findByRole("heading", { name: "Pass the tablet to Avery" }),
+      await screen.findByRole("heading", { name: "Tap your name to check in" }),
     ).toBeInTheDocument();
   });
 
@@ -347,63 +342,138 @@ describe("Kiosk RSVP summary", () => {
     expect(rows()[0]).toContain("Going");
   });
 
-  test("Done, pass the tablet on starts the Handoff", async () => {
+  test("Done goes back to the name list and says the Scout is checked in", async () => {
     await throughCards();
 
-    await click("Done, pass the tablet on");
+    await click("Done");
 
     expect(
-      await screen.findByRole("heading", { name: "Pass the tablet to Avery" }),
+      await screen.findByRole("heading", { name: "Tap your name to check in" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Rowan, you're checked in")).toBeInTheDocument();
   });
 });
 
-describe("Kiosk reload resumes from the Meeting doc (story 22)", () => {
-  const rowanIn = { checkedIn: { s2: "a1" }, lastCheckIn: "s2" };
+describe("Kiosk on a stand: the next Scout never gets the last one's screen", () => {
+  afterEach(() => vi.useRealTimers());
+  const LIST = "Tap your name to check in";
+  const STILL = "Rowan, are you still there?";
+  const heading = (name: string) => screen.queryByRole("heading", { name });
 
-  test("mid-RSVP: the last Scout checked in still has pending Events, so their cards come back", async () => {
-    setup({}, events, [], rowanIn);
+  /** Rowan checked in, on the first card, with the idle timers faked. */
+  async function onCard() {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const ctx = setup();
+    await tick();
+    await tap("Rowan");
+    await tap("Yes, I'm Rowan");
+    expect(heading("Fall Campout")).toBeInTheDocument();
+    return ctx;
+  }
+  async function tap(name: string) {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("button", { name }));
+    await vi.advanceTimersByTimeAsync(0);
+  }
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  test("a reload shows the name list, not the last Scout's cards", async () => {
+    setup({}, events, [], { checkedIn: { s2: "a1" }, lastCheckIn: "s2" });
     await tick();
 
-    expect(
-      await screen.findByRole("heading", { name: "Fall Campout" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Rowan, are you going?")).toBeInTheDocument();
+    expect(heading(LIST)).toBeInTheDocument();
+    expect(heading("Fall Campout")).toBeNull();
   });
 
-  test("mid-Handoff: nothing pending, so the Handoff names the next Scout after them", async () => {
-    setup(
-      {},
-      events,
-      [saved("fall", "s2", "going"), saved("winter", "s2", "notGoing")],
-      rowanIn,
-    );
-    await tick();
+  test("I'm not <Scout> leaves the cards at once and saves nothing", async () => {
+    const { kioskSetRsvp } = await onCard();
+    await tap("I'm not Rowan");
 
-    expect(
-      await screen.findByRole("heading", { name: "Pass the tablet to Avery" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Rowan's answers" }),
-    ).toBeNull();
+    expect(heading(LIST)).toBeInTheDocument();
+    expect(kioskSetRsvp).not.toHaveBeenCalled();
+    expect(screen.queryByText("Rowan, you're checked in")).toBeNull();
   });
 
-  test("a Leader undid the last check-in: no RSVP stage, the Handoff continues after them", async () => {
-    setup({}, events, [], { checkedIn: {}, lastCheckIn: "s2" });
-    await tick();
+  test("walking away asks, then returns to the name list, saving nothing", async () => {
+    const { kioskSetRsvp } = await onCard();
+    await wait(idle.askMs - 1);
+    expect(heading(STILL)).toBeNull();
+    await wait(1);
+    expect(heading(STILL)).toBeInTheDocument();
+    // The card's answers are out of reach.
+    expect(screen.queryByRole("button", { name: "Going" })).toBeNull();
 
-    expect(
-      await screen.findByRole("heading", { name: "Pass the tablet to Avery" }),
-    ).toBeInTheDocument();
+    await wait(idle.leaveMs);
+    expect(heading(LIST)).toBeInTheDocument();
+    expect(kioskSetRsvp).not.toHaveBeenCalled();
   });
 
-  test("no check-in yet: the name list", async () => {
-    setup({}, events, [], { lastCheckIn: null });
-    await tick();
+  test("still there: the Scout carries on with the same card", async () => {
+    await onCard();
+    await tap("Going");
+    await wait(idle.askMs);
+    await tap("Yes, keep going");
 
-    expect(
-      screen.getByRole("heading", { name: "Who's first?" }),
-    ).toBeInTheDocument();
+    expect(heading("Winter Campout")).toBeInTheDocument();
+    await wait(idle.askMs - 1);
+    expect(heading(STILL)).toBeNull();
+  });
+
+  test("the next Scout answers No to the prompt and gets the name list", async () => {
+    await onCard();
+    await wait(idle.askMs);
+    await tap("No, I'm someone else");
+
+    expect(heading(LIST)).toBeInTheDocument();
+  });
+
+  test("a tap restarts the wait", async () => {
+    await onCard();
+    await wait(idle.askMs - 1);
+    await tap("Going");
+    await wait(idle.askMs - 1);
+
+    expect(heading(STILL)).toBeNull();
+    expect(heading("Winter Campout")).toBeInTheDocument();
+  });
+
+  test("an abandoned confirm goes back too, checking nobody in", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { kioskCheckIn } = setup();
+    await tick();
+    await tap("Rowan");
+    await wait(idle.askMs);
+    await wait(idle.leaveMs);
+
+    expect(heading(LIST)).toBeInTheDocument();
+    expect(kioskCheckIn).not.toHaveBeenCalled();
+  });
+
+  test("a slow check-in is never timed out underneath the Scout", async () => {
+    let land: (v: { attendanceId: string }) => void = () => {};
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    setup({ kioskCheckIn: () => new Promise((r) => (land = r)) });
+    await tick();
+    await tap("Rowan");
+    await tap("Yes, I'm Rowan");
+    await wait(idle.askMs + idle.leaveMs);
+    expect(heading("Are you Rowan?")).toBeInTheDocument();
+
+    land({ attendanceId: "a1" });
+    await wait(0);
+    expect(heading("Fall Campout")).toBeInTheDocument();
+  });
+
+  test("the checked-in line clears by itself", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    setup({}, []);
+    await tick();
+    await tap("Rowan");
+    await tap("Yes, I'm Rowan");
+    expect(screen.getByText("Rowan, you're checked in")).toBeInTheDocument();
+
+    await wait(idle.confirmedMs);
+    expect(screen.queryByText("Rowan, you're checked in")).toBeNull();
   });
 });
 

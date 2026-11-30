@@ -1,33 +1,30 @@
+<script lang="ts" module>
+  /**
+   * The walk-away timers. A Scout's screen with no tap for askMs asks "are you
+   * still there?"; leaveMs more with no answer goes back to the name list.
+   * confirmedMs is how long the list shows "<Scout>, you're checked in".
+   */
+  export const idle = { askMs: 20_000, leaveMs: 20_000, confirmedMs: 6_000 };
+</script>
+
 <script lang="ts">
-  // The Kiosk name list (spec stories 9–12): "Who's first?", every active
+  // The Kiosk name list (spec stories 9–12, as amended by ADR 0006): the
+  // resting screen of a tablet on a stand by the lodge door. Every active
   // Scout by name-list label, checked-in Scouts greyed with a check mark.
   // Tap a name → "Are you <Scout>?" → Yes records Attendance (method nameList)
-  // at once, then back to the list. Greyed comes from the live Meeting doc's
-  // checkedIn, never from the API response, so an undo on a Leader's phone
-  // or a reload shows up here by itself.
+  // at once → their pending RSVPs (KioskRsvp; no upcoming Events → skipped)
+  // → back to the list. Greyed comes from the live Meeting doc's checkedIn,
+  // never from the API response, so an undo on a Leader's phone or a reload
+  // shows up here by itself.
   //
-  // After a check-in the Handoff (stories 13–16) names the next Scout:
-  // Yes → handoff check-in; "No, I'm someone else" → the name list, which
-  // says "<Scout> was next"; "I can't find <Scout>" → marked not found, a
-  // different Scout is named. Nobody left to name → the name list.
-  // Between a check-in and the Handoff, the Scout answers their pending RSVPs
-  // (KioskRsvp; no upcoming Events → straight on). Its "Done, pass the tablet
-  // on" starts the Handoff.
-  // The next Scout comes from kiosk-flow over the live Meeting doc, after the
-  // Scout last checked in.
-  //
-  // A reload, Back press or crash resumes from the server (story 22): when
-  // the Meeting doc first loads, its lastCheckIn Scout, if still checked in
-  // and with Events left to answer, gets their RSVP cards back; otherwise the
-  // Handoff continues after them. No lastCheckIn means the name list.
+  // Nobody hands the tablet over, so a Scout can leave at any point and the
+  // next one must not land on (and answer) their cards: an untouched screen
+  // asks whether the Scout is still there, then goes back to the list, saving
+  // nothing. A reload also shows the list, never the last Scout's cards.
+  import Check from "phosphor-svelte/lib/Check";
   import { ApiError, type Api } from "./api";
   import KioskRsvp from "./KioskRsvp.svelte";
-  import {
-    type NameListEntry,
-    nameList,
-    nextScout,
-    wasNext,
-  } from "./kiosk-flow";
+  import { type NameListEntry, nameList } from "./kiosk-flow";
   import type { Live } from "./live";
   import type { KioskClaims } from "./session";
 
@@ -73,84 +70,72 @@
   const checkedIn = $derived(
     $meeting.state === "ready" && $meeting.doc ? $meeting.doc.checkedIn : {},
   );
-  const anyoneIn = $derived(Object.keys(checkedIn).length > 0);
 
   let confirming = $state<NameListEntry | null>(null);
   // The Scout who just checked in and is answering RSVPs.
   let rsvping = $state<NameListEntry | null>(null);
-  // True when rsvping was restored by a reload: no pending Events means no stage.
-  let resumedRsvp = $state(false);
   let saving = $state(false);
   let message = $state<string | null>(null);
 
-  // The Scout this tablet just checked in, until the live Meeting doc shows them.
-  let latest = $state<string | null>(null);
-  // The Scout the Handoff continues after: the last one checked in, here or
-  // (after a reload) per the Meeting doc's lastCheckIn.
-  let after = $state<string | null>(null);
-  // True after a check-in until "No, I'm someone else" breaks the chain.
-  let handingOff = $state(false);
-  // Whether the stage was derived from the Meeting doc yet (once, on load).
-  let resumed = $state(false);
-  // The Scout the Handoff named when the chain broke ("<Scout> was next").
-  let broken = $state<string | null>(null);
-  // Not-found marks sent from here, until the live Meeting doc catches up.
-  let sentNotFound = $state<string[]>([]);
-
+  // The Scout who just finished, for the list's brief "you're checked in".
+  let finished = $state<NameListEntry | null>(null);
   $effect(() => {
-    if (resumed || $meeting.state !== "ready" || !$meeting.doc) return;
-    if ($scouts.state !== "ready") return;
-    resumed = true;
-    const last = $meeting.doc.lastCheckIn;
-    if (!last) return; // null, or a Meeting from before the field existed
-    after = last;
-    handingOff = true;
-    const entry = names.find((n) => n.id === last);
-    if (entry && last in checkedIn) {
-      rsvping = entry;
-      resumedRsvp = true;
-    }
+    if (!finished) return;
+    const timer = setTimeout(() => (finished = null), idle.confirmedMs);
+    return () => clearTimeout(timer);
   });
 
-  const activeIds = $derived(new Set(names.map((n) => n.id)));
-  const flow = $derived({
-    handoffOrder:
-      $meeting.state === "ready" && $meeting.doc
-        ? $meeting.doc.handoffOrder
-        : [],
-    // The Scout just checked in counts as in even before the snapshot lands.
-    checkedIn: latest ? { ...checkedIn, [latest]: "" } : checkedIn,
-    notFound: [
-      ...($meeting.state === "ready" && $meeting.doc
-        ? $meeting.doc.notFound
-        : []),
-      ...sentNotFound,
-    ],
+  // The Scout whose screen is on show, if any.
+  const current = $derived(rsvping ?? confirming);
+
+  // Walk-away: each tap or key restarts the wait. Not while a check-in is
+  // saving, so its result can't land after the list is back.
+  let stillThere = $state(false);
+  let touches = $state(0);
+  $effect(() => {
+    void touches;
+    if (!current || saving) return;
+    const timer = stillThere
+      ? setTimeout(leave, idle.leaveMs)
+      : setTimeout(() => (stillThere = true), idle.askMs);
+    return () => clearTimeout(timer);
   });
-  const offeredId = $derived(
-    handingOff ? nextScout(flow, after, activeIds) : null,
+
+  /** Back to the name list, dropping whatever was on screen. */
+  function leave() {
+    confirming = null;
+    rsvping = null;
+    stillThere = false;
+    message = null;
+  }
+
+  function done() {
+    finished = rsvping;
+    leave();
+  }
+
+  const loading = $derived(
+    $meeting.state !== "ready" || !$meeting.doc || $scouts.state !== "ready",
   );
-  const offered = $derived(names.find((n) => n.id === offeredId) ?? null);
-  const dueId = $derived(wasNext(broken, flow));
-  const due = $derived(names.find((n) => n.id === dueId) ?? null);
 
   // Identifies the screen on show (not its answers), so the session can
   // swallow a laggy second tap that would land on the next screen.
   const screen = $derived(
-    !resumed
+    loading
       ? "status"
-      : rsvping
-        ? `rsvp:${rsvping.id}`
-        : confirming
-          ? `confirm:${confirming.id}`
-          : offered
-            ? `handoff:${offered.id}`
+      : current && stillThere
+        ? `still:${current.id}`
+        : rsvping
+          ? `rsvp:${rsvping.id}`
+          : confirming
+            ? `confirm:${confirming.id}`
             : "list",
   );
   $effect(() => onScreen?.(screen));
 
   function pick(entry: NameListEntry) {
     message = null;
+    finished = null;
     confirming = entry;
   }
 
@@ -178,34 +163,21 @@
     }
   }
 
-  async function checkIn(entry: NameListEntry, method: "nameList" | "handoff") {
+  async function checkIn(entry: NameListEntry) {
     const ok = await run("Couldn't check you in. Try again.", () =>
-      api.kioskCheckIn({ scoutId: entry.id, method }),
+      api.kioskCheckIn({ scoutId: entry.id, method: "nameList" }),
     );
     if (!ok) return;
     confirming = null;
     rsvping = entry;
-    resumedRsvp = false;
-    latest = entry.id;
-    after = entry.id;
-    handingOff = true;
-    broken = null;
     onCheckedIn?.(entry.label);
   }
-
-  async function cantFind(entry: NameListEntry) {
-    const ok = await run("Couldn't save that. Try again.", () =>
-      api.kioskNotFound({ scoutId: entry.id }),
-    );
-    if (ok) sentNotFound = [...sentNotFound, entry.id];
-  }
-
-  function someoneElse(entry: NameListEntry) {
-    message = null;
-    broken = entry.id;
-    handingOff = false;
-  }
 </script>
+
+<svelte:window
+  onpointerdown={() => (touches += 1)}
+  onkeydown={() => (touches += 1)}
+/>
 
 {#if $meeting.state === "loading" || $scouts.state === "loading"}
   <p class="status" role="status">Loading…</p>
@@ -213,81 +185,72 @@
   <p class="status">Couldn't load the Meeting. Reload to try again.</p>
 {:else if !$meeting.doc}
   <p class="status">Today's Meeting hasn't started. Ask the Admin.</p>
-{:else if !resumed}
-  <p class="status" role="status">Loading…</p>
-{:else if rsvping}
-  {#key rsvping.id}
-    <KioskRsvp
-      {api}
-      {live}
-      meetingId={kiosk.meetingId}
-      scout={rsvping}
-      resume={resumedRsvp}
-      onDone={() => (rsvping = null)}
-      {onScreen}
-      {onExpired}
-      {onAsleep}
-    />
-  {/key}
-{:else if confirming}
-  {@const entry = confirming}
-  {#key entry.id}
-    <h1 class="hero" tabindex="-1">
-      <span class="lead">Are you</span>
-      <span class="bigname" style:--len={entry.label.length + 1}
-        >{entry.label}?</span
-      >
-    </h1>
-  {/key}
-  <div class="choices confirm" aria-busy={saving}>
-    <button
-      type="button"
-      class="yes"
-      disabled={saving}
-      onclick={() => void checkIn(entry, "nameList")}
-    >
-      Yes, I'm {entry.label}
-    </button>
-    <button type="button" disabled={saving} onclick={() => (confirming = null)}>
-      No
-    </button>
+{:else if current}
+  {#if stillThere}
+    <h1 class="still" tabindex="-1">{current.label}, are you still there?</h1>
+    <div class="choices confirm">
+      <button type="button" class="yes" onclick={() => (stillThere = false)}>
+        Yes, keep going
+      </button>
+      <button type="button" onclick={leave}>No, I'm someone else</button>
+    </div>
+  {/if}
+  <!-- Kept mounted (only hidden) so "keep going" is the same card. -->
+  <div class="screen" hidden={stillThere}>
+    {#if rsvping}
+      {#key rsvping.id}
+        <KioskRsvp
+          {api}
+          {live}
+          meetingId={kiosk.meetingId}
+          scout={rsvping}
+          onDone={done}
+          onNotMe={leave}
+          {onScreen}
+          {onExpired}
+          {onAsleep}
+        />
+      {/key}
+    {:else if confirming}
+      {@const entry = confirming}
+      {#key entry.id}
+        <h1 class="hero" tabindex="-1">
+          <span class="lead">Are you</span>
+          <span class="bigname" style:--len={entry.label.length + 1}
+            >{entry.label}?</span
+          >
+        </h1>
+      {/key}
+      <div class="choices confirm" aria-busy={saving}>
+        <button
+          type="button"
+          class="yes"
+          disabled={saving}
+          onclick={() => void checkIn(entry)}
+        >
+          Yes, I'm {entry.label}
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onclick={() => (confirming = null)}
+        >
+          No
+        </button>
+      </div>
+      {#if message}<p role="alert" class="alert">{message}</p>{/if}
+    {/if}
   </div>
-  {#if message}<p role="alert" class="alert">{message}</p>{/if}
-{:else if offered}
-  {@const entry = offered}
-  {#key entry.id}
-    <h1 class="hero" tabindex="-1">
-      <span class="lead">Pass the tablet to</span>
-      <span class="bigname" style:--len={entry.label.length}>{entry.label}</span
-      >
-    </h1>
-  {/key}
-  <p class="ask">Are you {entry.label}?</p>
-  <div class="choices handoff" aria-busy={saving}>
-    <button
-      type="button"
-      class="yes"
-      disabled={saving}
-      onclick={() => void checkIn(entry, "handoff")}
-    >
-      Yes
-    </button>
-    <button type="button" disabled={saving} onclick={() => someoneElse(entry)}>
-      No, I'm someone else
-    </button>
-    <button
-      type="button"
-      disabled={saving}
-      onclick={() => void cantFind(entry)}
-    >
-      I can't find {entry.label}
-    </button>
-  </div>
-  {#if message}<p role="alert" class="alert">{message}</p>{/if}
 {:else}
   <div class="listhead">
-    <h1 tabindex="-1">{anyoneIn ? "Tap your name" : "Who's first?"}</h1>
-    {#if due}<p class="sub">{due.label} was next</p>{/if}
+    <h1 tabindex="-1">Tap your name to check in</h1>
+    <!-- Always takes its line, so the tiles don't move when it clears. -->
+    <p class="finished">
+      {#if finished}
+        <Check size="1.75rem" weight="thin" aria-hidden="true" />
+        <span>{finished.label}, you're checked in</span>
+      {/if}
+    </p>
   </div>
   {#if message}<p role="alert" class="alert">{message}</p>{/if}
   <ul aria-label="Scouts" class="names">
@@ -297,7 +260,6 @@
         <button
           type="button"
           class:done
-          class:due={entry.id === dueId}
           disabled={done}
           onclick={() => pick(entry)}
         >
@@ -321,7 +283,7 @@
     letter-spacing: 0;
     color: var(--ink);
   }
-  /* The Handoff's hero: as big as the stage allows, and shrunk to fit so a
+  /* The confirm's hero: as big as the stage allows, and shrunk to fit so a
      long name (--len characters) stays on one line instead of breaking. */
   .bigname {
     font-size: clamp(
@@ -345,15 +307,10 @@
       opacity: 0.6;
     }
   }
-  .ask {
-    font-size: 1.75rem;
-    font-weight: 700;
-  }
-  /* The one-question screens (confirm, Handoff) grow their buttons with the
+  /* The one-question screens (confirm, still there) grow their buttons with the
      viewport height, capped so the hero, prompt and buttons still fit. Yes
-     stays the dominant one: wider in the confirm row, taller on the Handoff. */
-  .confirm button,
-  .handoff button {
+     stays the dominant one. */
+  .confirm button {
     min-height: clamp(4.5rem, 10vh, 6rem);
     font-size: clamp(1.375rem, 3vh, 1.75rem);
   }
@@ -362,18 +319,8 @@
     min-height: clamp(5rem, 13vh, 7.5rem);
     font-size: clamp(1.5rem, 4vh, 2.25rem);
   }
-  .handoff button {
-    flex: 1 1 12rem;
-  }
-  .handoff .yes {
-    flex-basis: 100%;
-    min-height: clamp(5rem, 15vh, 8rem);
-    font-size: clamp(1.75rem, 4.5vh, 2.5rem);
-  }
   @media (orientation: portrait) {
-    .confirm button,
-    .handoff button,
-    .handoff .yes {
+    .confirm button {
       flex-basis: auto;
     }
   }
@@ -388,9 +335,23 @@
   }
   .listhead {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem 1.25rem;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .finished {
+    min-height: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ok);
+    font-size: 1.375rem;
+    font-weight: 700;
+  }
+  .screen {
+    display: contents;
+  }
+  .screen[hidden] {
+    display: none;
   }
   /* flex-basis 0 and min-height 0: the grid takes what is left of the stage
      (an auto basis would size every row to its 8rem cap). Rows below 4rem
@@ -433,12 +394,6 @@
     color: var(--muted);
     font-weight: 400;
     opacity: 1;
-  }
-  /* The tile for the Scout the Handoff named ("<Scout> was next"): a burgundy
-     outline, thicker than the 2px hover outline. State only. */
-  .names .due {
-    border-color: var(--accent);
-    box-shadow: inset 0 0 0 2px var(--accent);
   }
   /* The check mark (spec story 11), drawn; the button text carries a hidden
      "✓" for screen readers. */

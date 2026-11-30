@@ -688,7 +688,7 @@
     "typographyMeta": {
       "display": {
         "displayName": "Hero Name",
-        "purpose": "The Kiosk Handoff's Scout name only; sized from the stage width (cqi) and name length (--len), one line, --accent colour."
+        "purpose": "The Kiosk confirm's Scout name only; sized from the stage width (cqi) and name length (--len), one line, --accent colour."
       },
       "headline": {
         "displayName": "Kiosk Headline",
@@ -753,7 +753,7 @@
       {
         "name": "arrive",
         "value": "420ms var(--ease); from translateY(0.12em) opacity 0.6",
-        "purpose": "Hero name entrance when the Handoff names a new Scout; starts visible, only when motion is allowed."
+        "purpose": "Hero name entrance on the confirm; starts visible, only when motion is allowed."
       }
     ],
     "breakpoints": [
@@ -829,7 +829,7 @@
       "name": "Kiosk Primary Button",
       "kind": "button",
       "refersTo": "kiosk-button-primary",
-      "description": "The Kiosk's main action (Yes, Done): burgundy fill, 5rem on the Handoff.",
+      "description": "The Kiosk's main action (Yes, Done): burgundy fill, 5rem or taller on the confirm.",
       "html": "<button class=\"ds-k-btn-primary\">Yes</button>",
       "css": ".ds-k-btn-primary { min-height: 5rem; width: 100%; padding: 0.75rem 1.5rem; border: 2px solid var(--fill); border-radius: var(--radius); background: var(--fill); color: var(--fill-ink); font-family: var(--body); font-size: 1.75rem; font-weight: 700; cursor: pointer; transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 160ms var(--ease); } .ds-k-btn-primary:hover { background: var(--fill-hover); border-color: var(--fill-hover); } .ds-k-btn-primary:active { transform: scale(0.98); } .ds-k-btn-primary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }"
     },
@@ -893,8 +893,8 @@
       "name": "Hero Name",
       "kind": "custom",
       "refersTo": "",
-      "description": "Signature Kiosk Handoff: muted lead, the Scout's name huge in burgundy condensed, then the question.",
-      "html": "<div class=\"ds-hero\"><p class=\"ds-lead\">Pass the tablet to</p><h1 class=\"ds-bigname\">Scout</h1><p class=\"ds-ask\">Are you Scout?</p></div>",
+      "description": "Signature Kiosk confirm: lead, then the Scout's name huge in burgundy condensed.",
+      "html": "<div class=\"ds-hero\"><p class=\"ds-lead\">Are you</p><h1 class=\"ds-bigname\">Scout?</h1></div>",
       "css": ".ds-hero { display: flex; flex-direction: column; gap: 0.5rem; container-type: inline-size; font-family: var(--body); color: var(--ink); } .ds-lead { margin: 0; font-size: 1.5rem; color: var(--muted); } .ds-bigname { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(3rem, min(18cqi, 11rem), 11rem); line-height: 0.95; letter-spacing: 0.01em; color: var(--accent); white-space: nowrap; animation: ds-arrive 420ms var(--ease) both; } @media (prefers-reduced-motion: reduce) { .ds-bigname { animation: none; } } @keyframes ds-arrive { from { transform: translateY(0.12em); opacity: 0.6; } } .ds-ask { margin: 0; font-size: 1.75rem; font-weight: 700; }"
     }
   ],
@@ -980,7 +980,7 @@
       "Don't add drop shadows or box-shadows; depth is tonal only.",
       "Don't add a shared selector outside `:where()`.",
       "Don't mix icon sets or weights, or use emoji or text glyphs as icons.",
-      "Don't make a grid of identical cards the main Kiosk experience; the Handoff's single big name is the main screen and the name list stays secondary.",
+      "Don't put anything but names on the resting name list, or let it scroll at ~30 Scouts.",
       "Don't build Leader screens as an admin dashboard: no sidebars, data tables or KPI tiles.",
       "Don't use the logo below 10rem or as a small icon in a bar, button or tab.",
       "Don't put real Scout names in designs, fixtures or screenshots.",

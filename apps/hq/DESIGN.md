@@ -235,7 +235,7 @@ Troop 813 HQ is a light, plain working tool in troop burgundy. The Kiosk asks on
 
 Everything sits on a near-white, faintly rose-tinted ground with white surfaces and hairline borders. There is no decoration beyond the troop's monoline logo badge, shown large on the lock, sign-in and waiting screens only. Icons are functional, not decorative: thin-weight Phosphor line icons, whose fine stroke echoes the logo's monoline drawing, label the Leader tabs and Roster row actions. Colour carries meaning: burgundy marks the brand, the current choice and the main action; green, amber and red appear only as state. Both surfaces ship light and dark themes from the same tokens.
 
-The world was pinned by the user from the prototypes (`prototype/kiosk-flow`, `prototype/leader-screens`), with troop burgundy replacing the prototype's green. It refuses two things: the visitor-kiosk grid of identical cards as the main Kiosk experience, and the admin-dashboard look (sidebars, tables, KPI tiles) on the Leader screens.
+The world was pinned by the user from the prototypes (`prototype/kiosk-flow`, `prototype/leader-screens`), with troop burgundy replacing the prototype's green. It refuses the admin-dashboard look (sidebars, tables, KPI tiles) on the Leader screens.
 
 **Key Characteristics:**
 
@@ -252,7 +252,7 @@ One deep troop burgundy against warm-neutral greys with a faint rose cast, plus 
 
 ### Primary
 
-- **Troop Burgundy** (`accent`, `fill`): the brand colour. As `accent` it colours the Handoff's hero name, links, the current tab, headline counts and big stats. As `fill` it is every primary button, the checked segment of a switch, the `live` pill and text selection. In light mode the two are the same value; they are separate tokens so dark mode can split them.
+- **Troop Burgundy** (`accent`, `fill`): the brand colour. As `accent` it colours the confirm's hero name, links, the current tab, headline counts and big stats. As `fill` it is every primary button, the checked segment of a switch, the `live` pill and text selection. In light mode the two are the same value; they are separate tokens so dark mode can split them.
 - **Deep Burgundy** (`accent-hover`, `fill-hover`): hover state for burgundy fills.
 - **Rose Wash** (`accent-soft`): the background of the Leader's informational banner (for example the Kiosk status banner on Tonight).
 - **PWA chrome:** the web manifest's `theme_color` and `background_color` and the `theme-color` meta tag stay in hex (`#5e0a36`), the sRGB equivalent of Troop Burgundy, because those fields need hex. Everything in CSS is oklch.
@@ -291,14 +291,14 @@ One deep troop burgundy against warm-neutral greys with a faint rose cast, plus 
 
 ### Hierarchy
 
-- **Display** (700, `clamp()` up to 14rem, 0.95): the Kiosk Handoff's hero name only. Sized from the stage's width (`cqi`) and the name's length (`--len`) so a long name stays on one line.
+- **Display** (700, `clamp()` up to 14rem, 0.95): the Kiosk confirm's hero name only. Sized from the stage's width (`cqi`) and the name's length (`--len`) so a long name stays on one line.
 - **Headline** (700, 3rem, 1.05): Kiosk screen titles (3.5rem for the Event name on an RSVP screen).
 - **Stat** (700, 2.75rem, 1): big stat numbers (the Event page's Going / Not going / No answer counts).
 - **Count** (700, 2.5rem, 1.1): Leader headline counts ("N checked in", "N not yet"), one step under Stat's 2.75rem.
 - **Title** (700, 2.25rem, 1.05): Leader page titles.
 - **Section** (700, 1.375rem): Leader section headings.
 - **Prompt** (Atkinson 700, 1.75rem): the Kiosk's one question per screen ("Are you …?", the RSVP ask).
-- **Body** (400, 1rem, 1.45): Leader text. The Kiosk raises its base to 1.25rem, and its sub-lines, status text, buttons, name-list tiles and the Handoff's "Pass the tablet to" lead to 1.375rem.
+- **Body** (400, 1rem, 1.45): Leader text. The Kiosk raises its base to 1.25rem, and its sub-lines, status text, buttons, name-list tiles and the confirm's "Are you" lead to 1.375rem.
 - **Small** (Atkinson 700, 0.9375rem): Leader button labels and the wide-screen tab labels.
 - **Meta** (400, 0.875rem, muted): times, methods, emails, reasons and notes under a row's name.
 - **Label** (Atkinson 700, 0.75rem, 0.06em, uppercase): status pills only.
@@ -312,7 +312,7 @@ One deep troop burgundy against warm-neutral greys with a faint rose cast, plus 
 
 ## Layout
 
-The Kiosk is a two-row grid: a thin text-only shell bar ("Troop 813 · Meeting") over a stage centred vertically, at most 60rem wide, with 1.5rem gaps and side padding that respects safe areas. The stage is a size container so the hero name scales with it. Answer buttons sit in a wrapping row (`flex: 1 1 14rem`, 1rem gap); in portrait orientation they stack full-width. The Handoff's Yes spans the full row, at least 5rem tall and growing with viewport height, with the two escapes side by side beneath it. The name list alone may widen to `min(76rem, 100vw - 3rem)` and uses an auto-fill grid of 11rem minimum columns that fills the rest of the stage's height: rows are 4rem to 8rem tall, so a small roster gets taller tiles and a large one holds at 4rem and scrolls only if it truly doesn't fit (40 names fit a 1280x800 landscape screen at about 77px). The Handoff's and the confirm screen's buttons grow with viewport height within caps (see Components).
+The Kiosk is a two-row grid: a thin text-only shell bar ("Troop 813 · Meeting") over a stage centred vertically, at most 60rem wide, with 1.5rem gaps and side padding that respects safe areas. The stage is a size container so the hero name scales with it. Answer buttons sit in a wrapping row (`flex: 1 1 14rem`, 1rem gap); in portrait orientation they stack full-width. The name list alone may widen to `min(76rem, 100vw - 3rem)` and uses an auto-fill grid of 11rem minimum columns that fills the rest of the stage's height: rows are 4rem to 8rem tall, so a small roster gets taller tiles and a large one holds at 4rem and scrolls only if it truly doesn't fit (40 names fit a 1280x800 landscape screen at about 77px). The confirm and "still there?" buttons grow with viewport height within caps (see Components).
 
 The Leader screens are phone-first (390px): a text-only shell bar, a single 42rem-max column with 1rem gaps and 1.25rem top padding, and a tab bar fixed to the bottom (6rem bottom padding keeps content clear of it). At 48rem and wider the tab bar moves to the top under the shell bar, centred, and the column's bottom padding drops to 3rem. Everything respects `env(safe-area-inset-*)`.
 
@@ -348,7 +348,7 @@ The troop logo is a circular monoline badge drawn in `currentColor` in a 380-uni
 
 Large, outlined and plain; the main action is filled.
 
-- **Kiosk:** 4rem tall, 0.75rem by 1.5rem padding, 1.375rem bold text, 2px `--line` outline, 12px corners, `--surface` background. Primary (`.primary`, `.yes`) fills with `--fill`. The RSVP Done button grows to 5rem and 1.75rem. On the confirm and Handoff screens buttons scale with viewport height: 4.5rem to 6rem tall (`clamp(4.5rem, 10vh, 6rem)`), and Yes is dominant, 5rem to 8rem tall with 1.75rem to 2.5rem text on the Handoff, and twice as wide in the confirm row. Quiet buttons are transparent, muted, regular weight.
+- **Kiosk:** 4rem tall, 0.75rem by 1.5rem padding, 1.375rem bold text, 2px `--line` outline, 12px corners, `--surface` background. Primary (`.primary`, `.yes`) fills with `--fill`. The RSVP Done button grows to 5rem and 1.75rem. On the confirm and "still there?" screens buttons scale with viewport height: 4.5rem to 6rem tall (`clamp(4.5rem, 10vh, 6rem)`), and Yes is dominant, 5rem to 7.5rem tall with 1.5rem to 2.25rem text, and grows twice as fast in the row. Quiet buttons are transparent, muted, regular weight.
 - **Leader:** 2.75rem tall, 0.5rem by 0.875rem padding, 0.9375rem bold, 1px `--line` outline, 8px corners. Primary (`.primary` and every `type="submit"`) fills with `--fill`. Danger has red text on the outlined button; `.danger.solid` fills red with surface-coloured text for the final confirm. A disabled danger button turns muted with a dashed outline at full opacity; other disabled buttons drop to 45% opacity (55% on the Kiosk).
 - **Hover / Focus:** hover turns the outline burgundy (`--accent`) and darkens fills to `--fill-hover`; transitions run 160ms on `--ease`. On the Kiosk a pressed button scales to 0.98 when motion is allowed. Focus is a 3px `--focus` outline offset 2px everywhere.
 
@@ -388,11 +388,11 @@ Thin line icons from Phosphor (`phosphor-svelte` 3.1.1), weight `thin` (`duotone
 
 ### Hero Name (signature, Kiosk)
 
-The Handoff shows a small "Pass the tablet to" lead in body type and full ink, then the Scout's name in Display type in `--accent`, kept on one line, then the prompt and the buttons. When the name changes it rises 0.12em into place from 60% opacity over 420ms on `--ease` (only when motion is allowed); it never fades in from nothing.
+The confirm shows a small "Are you" lead in body type and full ink, then the Scout's name in Display type in `--accent`, kept on one line, then the buttons. The name rises 0.12em into place from 60% opacity over 420ms on `--ease` (only when motion is allowed); it never fades in from nothing.
 
 ### Name List (Kiosk)
 
-A grid of outlined name buttons (4rem to 8rem tall, text 1.375rem growing to 2rem with the tile via container units and wrapping when long, left-aligned). A checked-in name keeps a quiet hairline outline on the ground colour so the grid holds its shape, goes muted and regular weight, and gains a drawn green check mark (a masked SVG, with a hidden "✓" in the text for screen readers), so checked-in state never relies on colour alone. After "No, I'm someone else", the tile of the Scout the Handoff named gets a burgundy outline (state only).
+A grid of outlined name buttons (4rem to 8rem tall, text 1.375rem growing to 2rem with the tile via container units and wrapping when long, left-aligned). A checked-in name keeps a quiet hairline outline on the ground colour so the grid holds its shape, goes muted and regular weight, and gains a drawn green check mark (a masked SVG, with a hidden "✓" in the text for screen readers), so checked-in state never relies on colour alone. A line under the heading, always reserved so tiles never shift, briefly shows "<Scout>, you're checked in" in `--ok`.
 
 ### Segmented RSVP Switch (signature, Leader)
 
@@ -431,7 +431,7 @@ A radiogroup drawn as one 8px-cornered outlined control with hairline dividers; 
 - **Don't** add drop shadows or box-shadows; depth is tonal only.
 - **Don't** add a shared selector outside `:where()`.
 - **Don't** mix icon sets or weights, or use emoji or text glyphs as icons.
-- **Don't** make a grid of identical cards the main Kiosk experience; the Handoff's single big name is the main screen and the name list stays secondary.
+- **Don't** put anything but names on the resting name list, or let it scroll at ~30 Scouts.
 - **Don't** build Leader screens as an admin dashboard: no sidebars, data tables or KPI tiles.
 - **Don't** use the logo below 10rem or as a small icon in a bar, button or tab.
 - **Don't** put real Scout names in designs, fixtures or screenshots.

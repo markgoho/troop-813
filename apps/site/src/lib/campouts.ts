@@ -16,6 +16,7 @@ export const campouts: Campout[] = [
     start: "2027-01-22",
     end: "2027-01-24",
     place: "Hamlin, NY",
-    about: "Winter camping with fun sled races and a bake sale.",
+    about:
+      "Brave the cold for a weekend of winter camping, race our sleds, and warm up with treats from the bake sale.",
   },
 ];

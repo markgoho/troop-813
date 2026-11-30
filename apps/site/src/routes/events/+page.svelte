@@ -60,19 +60,6 @@
 </ul>
 
 <style>
-  .intro {
-    display: grid;
-    gap: 0.5rem;
-    padding: 2.5rem 0 1.5rem;
-  }
-  h1 {
-    font-size: clamp(2.5rem, 9vw, 3.5rem);
-    color: var(--accent);
-  }
-  .intro p {
-    font-size: 1.125rem;
-    color: var(--muted);
-  }
   .list {
     display: grid;
     gap: 1rem;
@@ -80,7 +67,7 @@
     padding: 0;
     list-style: none;
   }
-  .card {
+  .list .card {
     display: flex;
     gap: 1.25rem;
     align-items: flex-start;

@@ -9,8 +9,9 @@
 <header class="topbar">
   <a class="name" href="/">Troop 813</a>
   <nav>
-    <a href="/">Home</a>
-    <a href="/events">Events & Campouts</a>
+    <a href="/events">Coming up</a>
+    <a href="/visit">Visit</a>
+    <a href="/about">About</a>
   </nav>
 </header>
 
@@ -43,7 +44,8 @@
   }
   nav {
     display: flex;
-    gap: 1.25rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
   }
   nav a {
     font-family: var(--display);
@@ -59,10 +61,9 @@
   main {
     max-width: 52rem;
     margin: 0 auto;
-    padding: 0 1.25rem;
+    padding: 0 1.25rem 4rem;
   }
   .footer {
-    margin-top: 4rem;
     padding: 2rem 1.25rem;
     border-top: 1px solid var(--line);
     text-align: center;

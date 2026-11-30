@@ -1,20 +1,6 @@
 <script lang="ts">
   // The home page. Change the words below and save — the page updates.
   import Logo from "#lib/Logo.svelte";
-  import { events } from "#lib/events.ts";
-
-  // "Next up" shows the soonest event that hasn't ended yet.
-  const today = new Date().toISOString().slice(0, 10);
-  const next = [...events]
-    .filter((e) => e.end >= today)
-    .sort((a, b) => a.start.localeCompare(b.start))[0];
-
-  function nice(date: string) {
-    return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
-      month: "long",
-      day: "numeric",
-    });
-  }
 </script>
 
 <svelte:head>
@@ -31,16 +17,6 @@
     <a class="button" href="#visit">Come visit</a>
   </div>
 </section>
-
-{#if next}
-  <a class="next" href="/events">
-    <span class="label">Next up</span>
-    <span class="next-name">{next.name}</span>
-    <span class="next-date">
-      {nice(next.start)}{next.end !== next.start ? ` – ${nice(next.end)}` : ""}
-    </span>
-  </a>
-{/if}
 
 <section class="card">
   <h2>Scout-led, all year round</h2>
@@ -60,8 +36,9 @@
 <section class="card" id="visit">
   <h2>Come check us out!</h2>
   <p>
-    Ages 11 to 17 and ready for adventure? Come to any Monday meeting, meet the
-    troop, and see what we're all about. We'd love to have you.
+    Ready for adventure? Come to any Monday meeting, meet the troop, and see
+    what we're all about. Cub Scouts are welcome to visit too. We'd love to have
+    you!
   </p>
 </section>
 
@@ -121,35 +98,6 @@
   }
   .button.primary:hover {
     background: var(--fill-hover);
-  }
-  .next {
-    display: grid;
-    gap: 0.125rem;
-    margin-bottom: 1rem;
-    padding: 1.25rem 1.5rem;
-    background: var(--fill);
-    color: var(--fill-ink);
-    border-radius: 12px;
-    text-decoration: none;
-  }
-  .next:hover {
-    background: var(--fill-hover);
-  }
-  .label {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    opacity: 0.85;
-  }
-  .next-name {
-    font-family: var(--display);
-    font-size: 2rem;
-    font-weight: 700;
-    line-height: 1.1;
-  }
-  .next-date {
-    font-weight: 700;
   }
   .card {
     display: grid;

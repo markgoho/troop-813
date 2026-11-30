@@ -1,10 +1,9 @@
 <script lang="ts">
   // The home page: a photo on the left; the troop name, a short paragraph and
   // three buttons on the right. On phones the photo goes on top.
-  // The photo is a placeholder for now. To use a real one, put it in
-  // apps/site/static/ (for example hero.jpg) and set `photo` below to
-  // "/hero.jpg".
-  const photo = "";
+  // The photo lives in apps/site/static/. To swap it, put a new picture
+  // there and change the file name below.
+  const photo = "/hero.webp";
 </script>
 
 <svelte:head>
@@ -12,14 +11,8 @@
 </svelte:head>
 
 <section class="home">
-  <div
-    class="photo"
-    class:placeholder={!photo}
-    style:background-image={photo ? `url(${photo})` : undefined}
-  >
-    {#if !photo}
-      <span class="photo-note">Photo goes here</span>
-    {/if}
+  <div class="photo">
+    <img src={photo} alt="Troop 813 Scouts in uniform, together on a stage" />
   </div>
 
   <div class="words">
@@ -41,37 +34,24 @@
 <style>
   .home {
     display: grid;
-    grid-template-columns: 1.2fr 1fr;
+    grid-template-columns: 3fr 2fr;
     align-items: center;
     /* Full width: the photo touches the edges of the screen. */
     width: 100vw;
     margin-left: calc(50% - 50vw);
     margin-bottom: -4rem;
-    min-height: calc(100dvh - 4rem);
   }
   .photo {
-    position: relative;
     align-self: stretch;
-    min-height: 28rem;
-    background-color: oklch(30% 0.05 355);
-    background-size: cover;
-    background-position: center;
+    background: oklch(20% 0.02 355);
   }
-  .placeholder {
-    background-image: linear-gradient(
-      160deg,
-      oklch(42% 0.06 250),
-      oklch(30% 0.08 330) 55%,
-      oklch(24% 0.09 355)
-    );
-  }
-  .photo-note {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: oklch(100% 0 0 / 0.75);
-    font-weight: 700;
+  .photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* Fill the space; if it has to trim, trim the top and bottom. */
+    object-fit: cover;
+    object-position: center 60%;
   }
   .words {
     display: grid;
@@ -126,9 +106,6 @@
     .home {
       grid-template-columns: 1fr;
       min-height: 0;
-    }
-    .photo {
-      min-height: 18rem;
     }
     .words {
       padding: 1.5rem 1.25rem 2.5rem;

@@ -51,7 +51,7 @@
     height: 100%;
     /* Fill the space; if it has to trim, trim the top and bottom. */
     object-fit: cover;
-    object-position: center 60%;
+    object-position: center;
   }
   .words {
     display: grid;

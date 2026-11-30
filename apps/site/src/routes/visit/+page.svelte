@@ -20,23 +20,27 @@
   <p class="big">7:00 – 8:30 pm</p>
   <p>At the Troop 92 lodge in Spencerport.</p>
   <p>No need to sign up first. Just walk in and say hi!</p>
+  <p>
+    Want to know more before you come? Reach out to Miss Traci, our new member
+    coordinator. <span class="soon">(Contact info coming soon.)</span>
+  </p>
 </section>
 
 <div class="grid">
   <section class="card">
     <h2>What happens at a meeting</h2>
     <p>
-      Our meetings are run by the Scouts. We plan our next campouts, practice
-      skills like first aid, knots and cooking, work on rank requirements, and
-      usually finish with a game.
+      Our meetings are run by the Scouts. We kick things off with a game, then
+      have our opening. After that we work on projects and skills, and then
+      close out the night.
     </p>
   </section>
 
   <section class="card">
     <h2>What to bring</h2>
     <p>
-      Just yourself! Wear comfortable clothes you can move around in. A parent
-      or guardian is welcome to come along and ask questions.
+      Just bring yourself! A parent or guardian is welcome to come along and ask
+      questions.
     </p>
   </section>
 
@@ -66,6 +70,9 @@
 </section>
 
 <style>
+  .soon {
+    color: var(--muted);
+  }
   .when {
     border-left: 6px solid var(--fill);
   }

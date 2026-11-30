@@ -1,0 +1,58 @@
+<script lang="ts">
+  // This wraps every page: the top bar and the footer.
+  import type { Snippet } from "svelte";
+  import "../app.css";
+
+  let { children }: { children: Snippet } = $props();
+</script>
+
+<header class="topbar">
+  <a class="name" href="/">Troop 813</a>
+  <span class="place">Spencerport, NY</span>
+</header>
+
+<main>
+  {@render children()}
+</main>
+
+<footer class="footer">
+  <p>Troop 813 · Scouts BSA · Spencerport, NY</p>
+</footer>
+
+<style>
+  .topbar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.875rem 1.25rem;
+    background: var(--fill);
+    color: var(--fill-ink);
+  }
+  .name {
+    font-family: var(--display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: inherit;
+    text-decoration: none;
+  }
+  .place {
+    font-size: 0.875rem;
+    opacity: 0.85;
+  }
+  main {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 0 1.25rem;
+  }
+  .footer {
+    margin-top: 4rem;
+    padding: 2rem 1.25rem;
+    border-top: 1px solid var(--line);
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+</style>

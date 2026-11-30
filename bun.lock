@@ -40,6 +40,25 @@
         "vitest": "5.1.0",
       },
     },
+    "apps/site": {
+      "name": "site",
+      "devDependencies": {
+        "@eslint/js": "10.0.1",
+        "@fontsource/atkinson-hyperlegible": "5.3.0",
+        "@fontsource/barlow-condensed": "5.3.0",
+        "@sveltejs/adapter-static": "4.0.1",
+        "@sveltejs/kit": "3.1.1",
+        "@sveltejs/vite-plugin-svelte": "7.3.1",
+        "eslint": "10.14.0",
+        "eslint-plugin-svelte": "3.24.1",
+        "globals": "17.14.0",
+        "svelte": "5.57.3",
+        "svelte-check": "4.7.8",
+        "typescript": "6.0.3",
+        "typescript-eslint": "8.72.1",
+        "vite": "8.3.6",
+      },
+    },
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
@@ -1361,6 +1380,8 @@
     "signal-exit": ["signal-exit@3.0.7", "", {}, "sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ=="],
 
     "sirv": ["sirv@3.0.2", "", { "dependencies": { "@polka/url": "^1.0.0-next.24", "mrmime": "^2.0.0", "totalist": "^3.0.0" } }, "sha512-2wcC/oGxHis/BoHkkPwldgiPSYcpZK3JU28WoMVv55yHJgcZ8rlXvuG9iZggz+sU1d4bRgIGASwyWqjxu3FM0g=="],
+
+    "site": ["site@workspace:apps/site"],
 
     "skin-tone": ["skin-tone@2.0.0", "", { "dependencies": { "unicode-emoji-modifier-base": "^1.0.0" } }, "sha512-kUMbT1oBJCpgrnKoSr0o6wPtvRWT9W9UKvGLwfJYO2WuahZRHOpEyL1ckyMGgMWh0UdpmaoFqKKD29WTomNEGA=="],
 

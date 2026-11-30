@@ -32,6 +32,25 @@
 </section>
 
 <section class="card">
+  <span class="kicker">Our biggest campout</span>
+  <h2>Camp Massawepie</h2>
+  <p>
+    Every summer at the end of July, we head to the Adirondacks for a full week
+    at Massawepie Scout Camp. It's the highlight of our year: a whole week of
+    camping, adventure, and time with friends.
+  </p>
+</section>
+
+<section class="card">
+  <span class="kicker">Our biggest fundraiser</span>
+  <h2>Hilton Apple Fest</h2>
+  <p>
+    Every year we work the Hilton Apple Fest. The money we raise helps keep our
+    Scouts going to camp and keeps our programs great.
+  </p>
+</section>
+
+<section class="card">
   <h2>Our adult leaders</h2>
   <p>
     The Scouts lead, and our adults have their backs. We have 15 active adult
@@ -41,6 +60,13 @@
 </section>
 
 <style>
+  .kicker {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
   .stats {
     display: grid;
     grid-template-columns: 1fr 1fr;

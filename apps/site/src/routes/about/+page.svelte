@@ -25,9 +25,9 @@
 <section class="card">
   <h2>Scout-led, all year round</h2>
   <p>
-    We're a Scouts BSA troop of 20 active Scouts, ages 11 to 17, and the Scouts
-    run the show. We plan the trips, lead the meetings, and head out on a
-    campout almost every month, even in the snow.
+    We're a Scouts BSA troop of 20 active Scouts, and the Scouts run the show.
+    We plan the trips, lead the meetings, and head out on a campout almost every
+    month, even in the snow.
   </p>
 </section>
 

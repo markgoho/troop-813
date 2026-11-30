@@ -19,9 +19,9 @@
     <h1>Troop 813</h1>
     <h2>Scout-led</h2>
     <p>
-      We're a Scouts BSA troop for ages 11 to 17, and the Scouts run the show.
-      We plan the trips, lead the meetings, and head out on a campout almost
-      every month, even in the snow.
+      We're a Scouts BSA troop, and the Scouts run the show. We plan the trips,
+      lead the meetings, and head out on a campout almost every month, even in
+      the snow.
     </p>
     <div class="buttons">
       <a class="button" href="/events">Coming up</a>

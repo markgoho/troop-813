@@ -11,12 +11,13 @@ Scouts asked to check in as they come into the lodge, at a tablet on a podium, i
 - **The name list is the resting screen**: "Tap your name to check in". Every Kiosk check-in is `nameList`. After the RSVP summary, Done returns to the list, which briefly says "<Scout>, you're checked in".
 - **Walk-away reset.** A Scout's screen untouched for 20 s asks "<Scout>, are you still there?" (Yes, keep going / No, I'm someone else). After 20 s more it returns to the list. It saves nothing, so walking away still never counts as an answer, and a recorded check-in stays. The prompt is also what WCAG 2.2.1 asks of a timeout.
 - **"I'm not <Scout>"** on every RSVP screen returns to the list at once.
+- **A checked-in Scout can tap their name again** to answer or change RSVPs, with no second check-in (amends story 11; decided with the user). The server still accepts RSVPs only for Scouts this Kiosk session checked in, so one a Leader checked in, or from before a re-unlock, is told "Ask a Leader to set your answer."
 - **A reload shows the name list**, never the last Scout's cards.
 - **The API and Meeting doc are unchanged.** `handoffOrder`, `notFound`, `lastCheckIn` and the not-found endpoint are still there but the Kiosk no longer uses them. Old Attendance keeps `method: handoff`.
 
 ## Consequences
 
 - Nothing reaches Scouts who walk past the stand. Tonight's Not checked in list, with Leader check-in, is the only catch. No Scout gets labelled not found.
-- A Scout who leaves before answering can't reopen their cards that night, because a checked-in name can't be tapped. They're asked next Meeting; for a last-chance Event a Leader sets the RSVP.
+- Anyone can open anyone's RSVPs from the list all night, not just at check-in. Accepted: the confirm asks who they are, the history keeps every answer, and a Leader's Undo takes back that check-in's answers.
 - RSVP cards are answered at the door, so a rush makes a queue.
 - The 30-minute sleep (ADR 0003) still applies: a Scout arriving after a quiet half hour needs a Leader to wake the Kiosk.

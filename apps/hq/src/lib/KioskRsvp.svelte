@@ -134,6 +134,10 @@
         // The parent's asleep screen covers this one; the card is still
         // here when a Leader wakes the Kiosk.
         onAsleep();
+      } else if (code === "forbidden") {
+        // Checked in by a Leader or an earlier Kiosk session, or undone since:
+        // the server lets this session set only its own check-ins' RSVPs.
+        message = "Ask a Leader to set your answer.";
       } else {
         message = "Couldn't save that. Try again.";
       }

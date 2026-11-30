@@ -13,7 +13,8 @@
   // Scout by name-list label, checked-in Scouts greyed with a check mark.
   // Tap a name → "Are you <Scout>?" → Yes records Attendance (method nameList)
   // at once → their pending RSVPs (KioskRsvp; no upcoming Events → skipped)
-  // → back to the list. Greyed comes from the live Meeting doc's checkedIn,
+  // → back to the list. Tapping a checked-in name reopens its RSVPs with no
+  // second check-in. Greyed comes from the live Meeting doc's checkedIn,
   // never from the API response, so an undo on a Leader's phone or a reload
   // shows up here by itself.
   //
@@ -163,14 +164,19 @@
     }
   }
 
+  async function confirm(entry: NameListEntry) {
+    // Already in: they came back for their RSVPs.
+    if (!(entry.id in checkedIn) && !(await checkIn(entry))) return;
+    confirming = null;
+    rsvping = entry;
+  }
+
   async function checkIn(entry: NameListEntry) {
     const ok = await run("Couldn't check you in. Try again.", () =>
       api.kioskCheckIn({ scoutId: entry.id, method: "nameList" }),
     );
-    if (!ok) return;
-    confirming = null;
-    rsvping = entry;
-    onCheckedIn?.(entry.label);
+    if (ok) onCheckedIn?.(entry.label);
+    return ok;
   }
 </script>
 
@@ -226,7 +232,7 @@
           type="button"
           class="yes"
           disabled={saving}
-          onclick={() => void checkIn(entry)}
+          onclick={() => void confirm(entry)}
         >
           Yes, I'm {entry.label}
         </button>
@@ -249,6 +255,10 @@
       {#if finished}
         <Check size="1.75rem" weight="thin" aria-hidden="true" />
         <span>{finished.label}, you're checked in</span>
+      {:else if Object.keys(checkedIn).length > 0}
+        <span class="hint"
+          >Already checked in? Tap your name to change your RSVPs.</span
+        >
       {/if}
     </p>
   </div>
@@ -257,12 +267,7 @@
     {#each names as entry (entry.id)}
       {@const done = entry.id in checkedIn}
       <li>
-        <button
-          type="button"
-          class:done
-          disabled={done}
-          onclick={() => pick(entry)}
-        >
+        <button type="button" class:done onclick={() => pick(entry)}>
           {#if done}<span class="sr-only">✓</span>{/if}{entry.label}
         </button>
       </li>
@@ -346,6 +351,11 @@
     color: var(--ok);
     font-size: 1.375rem;
     font-weight: 700;
+  }
+  .hint {
+    color: var(--muted);
+    font-size: 1.25rem;
+    font-weight: 400;
   }
   .screen {
     display: contents;

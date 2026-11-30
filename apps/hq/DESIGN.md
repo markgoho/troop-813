@@ -392,7 +392,7 @@ The confirm shows a small "Are you" lead in body type and full ink, then the Sco
 
 ### Name List (Kiosk)
 
-A grid of outlined name buttons (4rem to 8rem tall, text 1.375rem growing to 2rem with the tile via container units and wrapping when long, left-aligned). A checked-in name keeps a quiet hairline outline on the ground colour so the grid holds its shape, goes muted and regular weight, and gains a drawn green check mark (a masked SVG, with a hidden "✓" in the text for screen readers), so checked-in state never relies on colour alone. A line under the heading, always reserved so tiles never shift, briefly shows "<Scout>, you're checked in" in `--ok`.
+A grid of outlined name buttons (4rem to 8rem tall, text 1.375rem growing to 2rem with the tile via container units and wrapping when long, left-aligned). A checked-in name keeps a quiet hairline outline on the ground colour so the grid holds its shape, goes muted and regular weight, and gains a drawn green check mark (a masked SVG, with a hidden "✓" in the text for screen readers), so checked-in state never relies on colour alone. A line under the heading, always reserved so tiles never shift, briefly shows "<Scout>, you're checked in" in `--ok`; otherwise, once anyone is in, a muted hint that a checked-in name can be tapped to change RSVPs.
 
 ### Segmented RSVP Switch (signature, Leader)
 

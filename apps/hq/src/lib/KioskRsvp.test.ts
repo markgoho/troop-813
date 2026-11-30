@@ -477,6 +477,72 @@ describe("Kiosk on a stand: the next Scout never gets the last one's screen", ()
   });
 });
 
+describe("a Scout already checked in changes their RSVPs", () => {
+  const rowanIn = { checkedIn: { s2: "a1" } };
+
+  async function reopen() {
+    await tick();
+    await click(/Rowan/);
+    expect(
+      screen.getByRole("heading", { name: "Are you Rowan?" }),
+    ).toBeInTheDocument();
+    await click("Yes, I'm Rowan");
+  }
+
+  test("tapping their name again reaches the answers to change, with no second check-in", async () => {
+    const { kioskCheckIn, kioskSetRsvp } = setup(
+      {},
+      events,
+      [saved("fall", "s2", "going"), saved("winter", "s2", "going")],
+      rowanIn,
+    );
+    await reopen();
+
+    expect(kioskCheckIn).not.toHaveBeenCalled();
+    await click("Change Fall Campout");
+    await click("Not going");
+    expect(kioskSetRsvp).toHaveBeenCalledWith({
+      eventId: "fall",
+      scoutId: "s2",
+      answer: "notGoing",
+    });
+  });
+
+  test("Events they left unanswered are asked first", async () => {
+    setup({}, events, [saved("fall", "s2", "going")], rowanIn);
+    await reopen();
+
+    expect(
+      screen.getByRole("heading", { name: "Winter Campout" }),
+    ).toBeInTheDocument();
+  });
+
+  test("No changes nothing", async () => {
+    const { kioskSetRsvp } = setup({}, events, [], rowanIn);
+    await tick();
+    await click(/Rowan/);
+    await click("No");
+
+    expect(
+      screen.getByRole("heading", { name: "Tap your name to check in" }),
+    ).toBeInTheDocument();
+    expect(kioskSetRsvp).not.toHaveBeenCalled();
+  });
+
+  test("a Scout this Kiosk didn't check in is sent to a Leader", async () => {
+    const { kioskSetRsvp } = setup({}, events, [], rowanIn);
+    kioskSetRsvp.mockRejectedValueOnce(
+      new ApiError(403, { code: "forbidden" }),
+    );
+    await reopen();
+    await click("Going");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ask a Leader to set your answer.",
+    );
+  });
+});
+
 describe("Kiosk RSVP tap guard", () => {
   test("a double tap on an answer doesn't also answer the next card", async () => {
     const { kioskSetRsvp } = setup();

@@ -115,7 +115,6 @@ describe("Kiosk unlock", () => {
     live.meetingStore(TODAY).set(meeting(TODAY, { checkedIn: { s1: "a1" } }));
     await tick();
     const avery = screen.getByRole("button", { name: /Avery Q\./ });
-    expect(avery).toBeDisabled();
     expect(avery).toHaveTextContent("✓");
     expect(screen.getByRole("button", { name: "Rowan" })).toBeEnabled();
   });
@@ -208,17 +207,21 @@ describe("Kiosk session", () => {
     live.meetingStore(TODAY).set(meeting(TODAY, { checkedIn: { s3: "a9" } }));
     await tick();
 
-    expect(screen.getByRole("button", { name: /Rowan/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Rowan/ })).toHaveTextContent(
+      "✓",
+    );
     expect(
       screen.queryByRole("button", { name: "Sign in with Google" }),
     ).toBeNull();
   });
 
-  test("a Leader's undo shows live: the Scout is selectable again", async () => {
+  test("a Leader's undo shows live: the Scout is unchecked again", async () => {
     const { live } = setup(kioskUser);
     live.meetingStore(TODAY).set(meeting(TODAY, { checkedIn: { s3: "a9" } }));
     await tick();
-    expect(screen.getByRole("button", { name: /Rowan/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Rowan/ })).toHaveTextContent(
+      "✓",
+    );
 
     // Go's undo removes the Scout from checkedIn.
     live.meetingStore(TODAY).set(meeting(TODAY, { checkedIn: {} }));

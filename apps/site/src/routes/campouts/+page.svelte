@@ -48,7 +48,9 @@
         <p class="meta">
           {weekdays(campout.start, campout.end)} · {campout.place}
         </p>
-        <p>{campout.about}</p>
+        {#if campout.about}
+          <p>{campout.about}</p>
+        {/if}
       </div>
     </li>
   {/each}

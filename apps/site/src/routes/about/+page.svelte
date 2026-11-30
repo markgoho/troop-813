@@ -36,7 +36,7 @@
   <p>
     The Scouts lead, and our adults have their backs. We have 15 active adult
     volunteers, from committee members to assistant Scoutmasters to our
-    Scoutmaster, Laura Shrtzaws.
+    Scoutmaster, Laura S.
   </p>
 </section>
 

@@ -19,4 +19,12 @@ export const campouts: Campout[] = [
     about:
       "Our big winter adventure! Scouts camp out in the snow, compete in sled races, and run a bake sale.",
   },
+  {
+    name: "Cabin Camping & ILST",
+    start: "2027-03-19",
+    end: "2027-03-22",
+    place: "Camp Cutler",
+    about:
+      "A long weekend in the cabins! Scouts also take ILST (Introduction to Leadership Skills for Troops) and learn how to lead the troop.",
+  },
 ];

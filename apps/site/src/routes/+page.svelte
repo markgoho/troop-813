@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The home page: one big photo with the troop name and three buttons.
+  // The home page: a photo on the left; the troop name, a short paragraph and
+  // three buttons on the right. On phones the photo goes on top.
   // The photo is a placeholder for now. To use a real one, put it in
   // apps/site/static/ (for example hero.jpg) and set `photo` below to
   // "/hero.jpg".
@@ -10,17 +11,25 @@
   <title>Troop 813 · Spencerport, NY</title>
 </svelte:head>
 
-<section
-  class="hero"
-  class:placeholder={!photo}
-  style:background-image={photo ? `url(${photo})` : undefined}
->
-  {#if !photo}
-    <span class="photo-note">Photo goes here</span>
-  {/if}
+<section class="home">
+  <div
+    class="photo"
+    class:placeholder={!photo}
+    style:background-image={photo ? `url(${photo})` : undefined}
+  >
+    {#if !photo}
+      <span class="photo-note">Photo goes here</span>
+    {/if}
+  </div>
+
   <div class="words">
     <h1>Troop 813</h1>
-    <p class="tagline">Scout-led</p>
+    <h2>Scout-led</h2>
+    <p>
+      We're a Scouts BSA troop for ages 11 to 17, and the Scouts run the show.
+      We plan the trips, lead the meetings, and head out on a campout almost
+      every month, even in the snow.
+    </p>
     <div class="buttons">
       <a class="button primary" href="/events">Coming up</a>
       <a class="button" href="/visit">Come visit</a>
@@ -30,28 +39,26 @@
 </section>
 
 <style>
-  .hero {
-    position: relative;
+  .home {
     display: grid;
-    place-items: center;
-    /* Full width, even though the rest of the site is in a narrower column. */
-    width: 100vw;
-    margin-left: calc(50% - 50vw);
-    margin-bottom: -4rem;
-    min-height: calc(100dvh - 4rem);
-    padding: 3rem 1.25rem;
-    background-color: oklch(22% 0.03 355);
+    grid-template-columns: 1.2fr 1fr;
+    gap: 3rem;
+    align-items: center;
+    /* A bit wider than the other pages. */
+    width: min(72rem, 100vw - 2.5rem);
+    margin-left: 50%;
+    transform: translateX(-50%);
+    min-height: calc(100dvh - 4rem - 4rem);
+    padding: 2.5rem 0 0;
+  }
+  .photo {
+    position: relative;
+    align-self: stretch;
+    min-height: 28rem;
+    border-radius: 16px;
+    background-color: oklch(30% 0.05 355);
     background-size: cover;
     background-position: center;
-    color: white;
-    text-align: center;
-  }
-  /* Darken the photo a little so the white words are easy to read. */
-  .hero::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(oklch(0% 0 0 / 0.25), oklch(0% 0 0 / 0.55));
   }
   .placeholder {
     background-image: linear-gradient(
@@ -63,73 +70,68 @@
   }
   .photo-note {
     position: absolute;
-    top: 1rem;
-    right: 1rem;
-    z-index: 1;
-    padding: 0.25rem 0.75rem;
-    border: 2px dashed oklch(100% 0 0 / 0.6);
-    border-radius: 999px;
-    font-size: 0.875rem;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: oklch(100% 0 0 / 0.75);
     font-weight: 700;
-    opacity: 0.85;
   }
   .words {
-    position: relative;
     display: grid;
-    justify-items: center;
-    gap: 0.25rem;
+    gap: 0.75rem;
   }
   h1 {
-    font-size: clamp(4rem, 17vw, 9rem);
+    font-size: clamp(3.5rem, 8vw, 5.5rem);
     line-height: 0.95;
     text-transform: uppercase;
-    text-shadow: 0 2px 16px oklch(0% 0 0 / 0.35);
+    color: var(--accent);
   }
-  .tagline {
-    font-family: var(--display);
-    font-size: clamp(1.75rem, 6vw, 2.75rem);
-    font-weight: 700;
-    letter-spacing: 0.04em;
+  h2 {
+    font-size: 2rem;
+  }
+  .words p {
+    font-size: 1.125rem;
   }
   .buttons {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
     gap: 0.75rem;
-    margin-top: 2rem;
+    margin-top: 1rem;
   }
   .button {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 10rem;
     min-height: 3.25rem;
     padding: 0.5rem 1.5rem;
-    border: 2px solid white;
+    border: 2px solid var(--fill);
     border-radius: 12px;
     font-family: var(--display);
     font-size: 1.375rem;
     font-weight: 700;
     letter-spacing: 0.02em;
-    color: white;
+    color: var(--accent);
     text-decoration: none;
-    background: oklch(0% 0 0 / 0.2);
   }
   .button:hover {
-    background: oklch(100% 0 0 / 0.15);
+    background: var(--accent-soft);
   }
   .button.primary {
-    background: white;
-    color: oklch(32.2% 0.121 355.3);
+    background: var(--fill);
+    color: var(--fill-ink);
   }
   .button.primary:hover {
-    background: oklch(93.2% 0.018 351.2);
+    background: var(--fill-hover);
   }
-  /* On phones, stack the buttons. */
-  @media (max-width: 34rem) {
-    .buttons {
-      flex-direction: column;
-      width: min(100%, 16rem);
+  /* On phones: photo on top, everything else underneath. */
+  @media (max-width: 48rem) {
+    .home {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      min-height: 0;
+      padding-top: 1.25rem;
+    }
+    .photo {
+      min-height: 16rem;
     }
   }
 </style>

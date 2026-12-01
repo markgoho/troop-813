@@ -181,10 +181,31 @@
   min-width: 0;
   font-weight: 700;
 }
+/* A row's link: a 44px tap target in the accent colour with a caret, so it
+   reads as a link without hover. The negative margins borrow the row's own
+   padding (above) and gap (below), so rows barely grow and the target never
+   covers a control on the next line. */
 :where(.leader .name a),
 :where(.leader li > a:first-child) {
-  color: var(--ink);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin-block: -0.625rem -0.375rem;
   text-decoration: none;
+}
+:where(.leader li > a:first-child) {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+:where(.leader li > a:first-child > .name) {
+  flex: 0 1 auto;
+}
+:where(.leader li a > svg) {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
 }
 @media (hover: hover) {
   :where(.leader .name a:hover),
@@ -192,9 +213,22 @@
     text-decoration: underline;
   }
 }
+/* A row whose only control is its link: the whole row is the target. */
+:where(.leader li.whole) {
+  position: relative;
+}
+:where(.leader li.whole a) {
+  position: static;
+}
+:where(.leader li.whole a)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
 /* A row with details under the name: name on its own line, details and the
    row's action on the next, the action pushed to the end. */
-:where(.leader main li:has(> .time, > .meta, > .email) > .name) {
+:where(.leader main li:has(> .time, > .meta, > .email) > .name),
+:where(.leader main li:has(> .meta) > a:first-child) {
   flex-basis: 100%;
 }
 :where(.leader main ul:not(.counts) > li > button:last-child) {
@@ -253,8 +287,13 @@
   color: var(--fill-ink);
 }
 
-/* Buttons. */
-:where(.leader button) {
+/* Buttons, and links that stand alone on a line. */
+:where(.leader a.button) {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+:where(.leader button, .leader a.button) {
   min-height: 2.75rem;
   padding: 0.5rem 0.875rem;
   border: 1px solid var(--line);
@@ -269,7 +308,7 @@
     background-color 160ms var(--ease);
 }
 @media (hover: hover) {
-  :where(.leader button:not(:disabled):hover) {
+  :where(.leader button:not(:disabled):hover, .leader a.button:hover) {
     border-color: var(--accent);
   }
 }

@@ -440,6 +440,10 @@
     }
     /* Confirming a delete: the buttons need the width, so the actions drop
        below the name and span the row. */
+    /* The name link reaches 0.375rem into the gap below it. */
+    li.confirming:has(> .actions) {
+      row-gap: 0.375rem;
+    }
     li.confirming:has(> .actions) > .actions {
       grid-column: 1 / -1;
       grid-row: auto;

@@ -4,6 +4,7 @@
   // answered Events. History comes from Go (it owns the start rule); the
   // name and RSVPs are live.
   import { resolve } from "$app/paths";
+  import CaretRight from "phosphor-svelte/lib/CaretRight";
   import type { Api } from "./api";
   import type { ScoutHistory } from "./contract.gen";
   import { dateRange, shortDay } from "./dates";
@@ -120,10 +121,10 @@
       <ul aria-label="Events">
         {#each shown as e (e.id)}
           {@const a = answers.get(e.id)}
-          <li>
+          <li class="whole">
             <span class="name"
               ><a href={resolve("/(leader)/events/[id]", { id: e.id })}
-                >{e.name}</a
+                >{e.name}<CaretRight weight="thin" aria-hidden="true" /></a
               ></span
             >
             <span class="meta">{dateRange(e.startDate, e.endDate)}</span>

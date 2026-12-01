@@ -3,6 +3,7 @@
   // first, with how many Scouts were present. Tonight's is marked Live and
   // opens Tonight. Holidays have no Meeting, so they simply don't appear.
   import { resolve } from "$app/paths";
+  import CaretRight from "phosphor-svelte/lib/CaretRight";
   import { shortDay } from "./dates";
   import type { Live } from "./live";
 
@@ -24,7 +25,11 @@
 
 <main>
   <h1>Meetings</h1>
-  <p><a href={resolve("/(leader)/meetings/new")}>Add a past Meeting</a></p>
+  <p>
+    <a class="button" href={resolve("/(leader)/meetings/new")}
+      >Add a past Meeting</a
+    >
+  </p>
 
   {#if $meetings.state === "error"}
     <p role="alert">Couldn't load the Meetings. Reload to try again.</p>
@@ -35,13 +40,21 @@
   {:else}
     <ul aria-label="Meetings">
       {#each rows as m (m.id)}
-        <li>
+        <li class="whole">
           {#if m.id === today}
-            <a href={resolve("/(leader)")}>{shortDay(m.id)}</a>
+            <a href={resolve("/(leader)")}
+              >{shortDay(m.id)}<CaretRight
+                weight="thin"
+                aria-hidden="true"
+              /></a
+            >
             <strong class="live pill">Live</strong>
           {:else}
             <a href={resolve("/(leader)/meetings/[id]", { id: m.id })}
-              >{shortDay(m.id)}</a
+              >{shortDay(m.id)}<CaretRight
+                weight="thin"
+                aria-hidden="true"
+              /></a
             >
           {/if}
           <span class="present">{m.present} present</span>

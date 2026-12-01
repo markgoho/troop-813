@@ -156,7 +156,7 @@
       <strong>{presentCount} present</strong>
     </p>
     {#if isTonight}
-      <p><a href={resolve("/(leader)")}>Open Tonight</a></p>
+      <p><a class="button" href={resolve("/(leader)")}>Open Tonight</a></p>
     {/if}
 
     {#if message}<p role="alert">{message}</p>{/if}
@@ -226,7 +226,7 @@
 </main>
 
 <style>
-  /* A 44px tap target around the 1.5rem checkbox; the negative margin keeps
+  /* A 44px tap target around the 1.5rem checkbox; the negative margins keep
      the row's height and the checkbox's place unchanged. */
   .check {
     display: grid;
@@ -234,7 +234,7 @@
     flex: none;
     width: 2.75rem;
     height: 2.75rem;
-    margin: -0.625rem;
+    margin: -0.625rem -0.625rem -0.375rem;
     cursor: pointer;
   }
 </style>

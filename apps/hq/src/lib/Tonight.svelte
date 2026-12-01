@@ -258,9 +258,13 @@
       before 10pm.
     </p>
     {#if admin}
-      <p><a href={resolve("/kiosk")}>Open the Kiosk</a></p>
+      <p><a class="button" href={resolve("/kiosk")}>Open the Kiosk</a></p>
     {/if}
-    <p><a href={resolve("/(leader)/meetings/new")}>Add a past Meeting</a></p>
+    <p>
+      <a class="button" href={resolve("/(leader)/meetings/new")}
+        >Add a past Meeting</a
+      >
+    </p>
   {:else if $meeting.state === "error" || $attendance.state === "error" || $scouts.state === "error"}
     <p role="alert">Couldn't load tonight's Meeting. Reload to try again.</p>
   {:else if $meeting.state === "loading" || $attendance.state === "loading" || $scouts.state === "loading"}

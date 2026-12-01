@@ -2,6 +2,7 @@
   // Events tab (spec stories 67–69): Add Event, then Upcoming and Past, each
   // row with "N going" among active Scouts. Live through onSnapshot.
   import { resolve } from "$app/paths";
+  import CaretRight from "phosphor-svelte/lib/CaretRight";
   import EventForm from "./EventForm.svelte";
   import type { Api } from "./api";
   import type { Event, EventInput } from "./contract.gen";
@@ -36,7 +37,7 @@
     {:else}
       <ul>
         {#each items as e (e.id)}
-          <li>
+          <li class="whole">
             <a href={resolve("/(leader)/events/[id]", { id: e.id })}>
               {#if e.cancelled}
                 <s class="name">{e.name}</s>
@@ -44,6 +45,7 @@
               {:else}
                 <span class="name">{e.name}</span>
               {/if}
+              <CaretRight weight="thin" aria-hidden="true" />
             </a>
             <span class="meta">{dateRange(e.startDate, e.endDate)}</span>
             <span class="pill ok"

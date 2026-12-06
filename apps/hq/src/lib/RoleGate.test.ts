@@ -132,7 +132,9 @@ describe("RoleGate", () => {
     renderGate(session, fakeApi(me));
 
     expect(
-      await screen.findByText(/ask the Admin for access/),
+      await screen.findByText(
+        /Ask the Admin to link you to your Scout, or to give you Leader access/,
+      ),
     ).toBeInTheDocument();
     expect(session.completeSignInLink).toHaveBeenCalledWith(
       "jordan.fictional@example.com",
@@ -168,7 +170,9 @@ describe("RoleGate", () => {
       "jordan.fictional@example.com",
     );
     expect(
-      await screen.findByText(/ask the Admin for access/),
+      await screen.findByText(
+        /Ask the Admin to link you to your Scout, or to give you Leader access/,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -199,7 +203,7 @@ describe("RoleGate", () => {
     ).toBeInTheDocument();
   });
 
-  test("a Parent lands on the waiting page with the notice and Sign out", async () => {
+  test("a Waiting adult lands on the waiting page with the notice and Sign out", async () => {
     const session = fakeSession(signedIn);
     renderGate(
       session,
@@ -207,7 +211,9 @@ describe("RoleGate", () => {
     );
 
     expect(
-      await screen.findByText(/ask the Admin for access/),
+      await screen.findByText(
+        /Ask the Admin to link you to your Scout, or to give you Leader access/,
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText(NOTICE)).toBeInTheDocument();
     expect(screen.queryByText("Leader screens")).not.toBeInTheDocument();

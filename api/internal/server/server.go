@@ -45,9 +45,10 @@ func Routes(d Deps) *router.Router {
 	r := router.New(authn)
 	r.Open("GET /api/health", "liveness probe and the HQ smoke check; reveals only today's date", health)
 	r.Gated("GET /api/me", []router.Accept{router.Leader, router.Parent}, me)
-	acc := access.Handlers{FS: d.Firestore}
+	acc := access.Handlers{FS: d.Firestore, Auth: d.Auth, Logger: d.Logger}
 	r.Gated("GET /api/users", []router.Accept{router.Admin}, acc.List)
 	r.Gated("PUT /api/users/{uid}/role", []router.Accept{router.Admin}, acc.SetRole)
+	r.Gated("PUT /api/users/{uid}/scouts", []router.Accept{router.Admin}, acc.SetScouts)
 	r.Gated("POST /api/users/{uid}/dismiss", []router.Accept{router.Admin}, acc.Dismiss)
 	ev := events.Handlers{FS: d.Firestore}
 	leader := []router.Accept{router.Leader}
@@ -64,6 +65,7 @@ func Routes(d Deps) *router.Router {
 	r.Gated("PUT /api/scouts/{id}", leader, ros.Edit)
 	r.Gated("POST /api/scouts/{id}/deactivate", leader, ros.Deactivate)
 	r.Gated("POST /api/scouts/{id}/reactivate", leader, ros.Reactivate)
+	r.Gated("POST /api/scouts/{id}/anonymize", leader, ros.Anonymize)
 	r.Gated("DELETE /api/scouts/{id}", leader, ros.Delete)
 	mtg := meeting.Handlers{FS: d.Firestore, Auth: d.Auth, Logger: d.Logger}
 	r.Gated("POST /api/kiosk/start", []router.Accept{router.Admin}, mtg.Start)

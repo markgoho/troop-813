@@ -9,7 +9,8 @@
 //   - Kiosk{SessionID, MeetingID}: a Kiosk custom-token sign-in whose
 //     kioskSessions doc is still valid (see Authenticator.kiosk).
 //   - rejected (router.ErrUnauthenticated): no token, an invalid one, a
-//     password sign-in with an unverified email (see Authenticate), or a
+//     password sign-in with an unverified email (see Authenticate), a token
+//     from before users/{uid}.tokensValidAfter, or a
 //     Kiosk session that is replaced, past 22:00 (session_expired) or idle
 //     30 min (session_asleep).
 //
@@ -124,11 +125,16 @@ func (a *Authenticator) Authenticate(r *http.Request) (router.Caller, error) {
 	if role, _ := tok.Claims["role"].(string); role == KioskRole {
 		return a.kiosk(ctx, tok)
 	}
-	role, err := a.role(ctx, tok)
+	u, err := a.user(ctx, tok)
 	if err != nil {
 		return nil, err
 	}
-	switch role {
+	// The Admin's first link to a Scout replaced the password and revoked
+	// sessions (access.SetScouts); an ID token from before that is refused.
+	if u.TokensValidAfter != nil && tok.AuthTime < u.TokensValidAfter.Unix() {
+		return nil, fmt.Errorf("%w: signed in before tokensValidAfter", router.ErrUnauthenticated)
+	}
+	switch u.Role {
 	case contract.RoleAdmin:
 		return Leader{UID: tok.UID, IsAdmin: true}, nil
 	case contract.RoleLeader:
@@ -180,31 +186,31 @@ func (a *Authenticator) kiosk(ctx context.Context, tok *fbauth.Token) (router.Ca
 	return Kiosk{SessionID: sessionID, MeetingID: s.MeetingID}, nil
 }
 
-// role reads users/{uid}.role, creating the doc as a Parent on first sign-in.
-func (a *Authenticator) role(ctx context.Context, tok *fbauth.Token) (contract.Role, error) {
+// user reads users/{uid}, creating it as a Parent on first sign-in.
+func (a *Authenticator) user(ctx context.Context, tok *fbauth.Token) (contract.User, error) {
 	ref := a.fs.Collection(Users).Doc(tok.UID)
 	snap, err := ref.Get(ctx)
 	if status.Code(err) == codes.NotFound {
 		return a.createParent(ctx, ref, tok)
 	}
 	if err != nil {
-		return "", fmt.Errorf("auth: read users/%s: %w", tok.UID, err)
+		return contract.User{}, fmt.Errorf("auth: read users/%s: %w", tok.UID, err)
 	}
 	var u contract.User
 	if err := snap.DataTo(&u); err != nil {
-		return "", fmt.Errorf("auth: decode users/%s: %w", tok.UID, err)
+		return contract.User{}, fmt.Errorf("auth: decode users/%s: %w", tok.UID, err)
 	}
-	return u.Role, nil
+	return u, nil
 }
 
-func (a *Authenticator) createParent(ctx context.Context, ref *firestore.DocumentRef, tok *fbauth.Token) (contract.Role, error) {
+func (a *Authenticator) createParent(ctx context.Context, ref *firestore.DocumentRef, tok *fbauth.Token) (contract.User, error) {
 	email, _ := tok.Claims["email"].(string)
 	name, _ := tok.Claims["name"].(string)
 	if email == "" || name == "" {
 		// Emulator and some providers leave these out of the token; the user record has them.
 		rec, err := a.auth.GetUser(ctx, tok.UID)
 		if err != nil {
-			return "", fmt.Errorf("auth: get user %s: %w", tok.UID, err)
+			return contract.User{}, fmt.Errorf("auth: get user %s: %w", tok.UID, err)
 		}
 		email, name = rec.Email, rec.DisplayName
 	}
@@ -212,13 +218,13 @@ func (a *Authenticator) createParent(ctx context.Context, ref *firestore.Documen
 	// Create, not Set: if a concurrent first request won, keep its doc and re-read the role.
 	_, err := ref.Create(ctx, doc)
 	if status.Code(err) == codes.AlreadyExists {
-		return a.role(ctx, tok)
+		return a.user(ctx, tok)
 	}
 	if err != nil {
-		return "", fmt.Errorf("auth: create users/%s: %w", tok.UID, err)
+		return contract.User{}, fmt.Errorf("auth: create users/%s: %w", tok.UID, err)
 	}
 	a.logger.InfoContext(ctx, "first sign-in", "uid", tok.UID)
-	return contract.RoleParent, nil
+	return doc, nil
 }
 
 var _ router.Authenticator = (*Authenticator)(nil)

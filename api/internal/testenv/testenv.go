@@ -198,12 +198,52 @@ func (e *Env) EmailLinkToken(t testing.TB, email string) (uid, idToken string) {
 	return out.LocalID, out.IDToken
 }
 
+// SignUpPassword is the password PasswordToken signs up with.
+const SignUpPassword = "not-a-real-password"
+
+// PasswordResult is a password sign-in attempt: Status is the Auth
+// emulator's HTTP status; the tokens are set on 200.
+type PasswordResult struct {
+	Status       int
+	IDToken      string
+	RefreshToken string
+}
+
+// PasswordSignIn tries email and password on the Auth emulator, as anyone
+// holding HQ's web API key could. A refused sign-in is a result, not a failure.
+func (e *Env) PasswordSignIn(t testing.TB, email, password string) PasswordResult {
+	t.Helper()
+	var out struct {
+		IDToken      string `json:"idToken"`
+		RefreshToken string `json:"refreshToken"`
+	}
+	status := e.post(t, "identitytoolkit.googleapis.com/v1/accounts:signInWithPassword", map[string]any{
+		"email": email, "password": password, "returnSecureToken": true, "targetProjectId": e.ProjectID,
+	}, &out)
+	return PasswordResult{Status: status, IDToken: out.IDToken, RefreshToken: out.RefreshToken}
+}
+
+// Refresh exchanges a refresh token for a new ID token and returns the Auth
+// emulator's HTTP status and that token. The emulator, unlike production,
+// still refreshes after RevokeRefreshTokens; the new ID token keeps the
+// original auth_time.
+func (e *Env) Refresh(t testing.TB, refreshToken string) (int, string) {
+	t.Helper()
+	var out struct {
+		IDToken string `json:"id_token"`
+	}
+	status := e.post(t, "securetoken.googleapis.com/v1/token?key=fake-api-key", map[string]any{
+		"grant_type": "refresh_token", "refresh_token": refreshToken, "targetProjectId": e.ProjectID,
+	}, &out)
+	return status, out.IDToken
+}
+
 // PasswordToken signs up email with a password through the public REST API,
 // as anyone holding HQ's web API key could. The email is unverified. It
 // returns the uid and the ID token.
 func (e *Env) PasswordToken(t testing.TB, email string) (uid, idToken string) {
 	t.Helper()
-	const password = "not-a-real-password"
+	const password = SignUpPassword
 	var created struct {
 		LocalID string `json:"localId"`
 	}
@@ -227,11 +267,20 @@ func (e *Env) PasswordToken(t testing.TB, email string) (uid, idToken string) {
 func (e *Env) identityToolkit(t testing.TB, method string, body map[string]any, out any) {
 	t.Helper()
 	body["targetProjectId"] = e.ProjectID
+	if status := e.post(t, "identitytoolkit.googleapis.com/v1/"+method, body, out); status != http.StatusOK {
+		t.Fatalf("testenv: %s: status %d", method, status)
+	}
+}
+
+// post sends body as JSON to the Auth emulator at path, as the emulator's
+// "owner" admin, decodes a 200 response into out and returns the status.
+func (e *Env) post(t testing.TB, path string, body map[string]any, out any) int {
+	t.Helper()
 	reqBody, err := json.Marshal(body)
 	if err != nil {
 		t.Fatalf("testenv: marshal: %v", err)
 	}
-	url := fmt.Sprintf("http://%s/identitytoolkit.googleapis.com/v1/%s", e.authHost, method)
+	url := fmt.Sprintf("http://%s/%s", e.authHost, path)
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, bytes.NewReader(reqBody))
 	if err != nil {
 		t.Fatalf("testenv: new request: %v", err)
@@ -240,16 +289,18 @@ func (e *Env) identityToolkit(t testing.TB, method string, body map[string]any, 
 	req.Header.Set("Authorization", "Bearer owner")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatalf("testenv: %s: %v", method, err)
+		t.Fatalf("testenv: %s: %v", path, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("testenv: %s: %d %s", method, resp.StatusCode, raw)
+		t.Logf("testenv: %s: %d %s", path, resp.StatusCode, raw)
+		return resp.StatusCode
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
-		t.Fatalf("testenv: %s: decode %s: %v", method, raw, err)
+		t.Fatalf("testenv: %s: decode %s: %v", path, raw, err)
 	}
+	return resp.StatusCode
 }
 
 // GoogleToken creates an Auth user with an email and display name, as a

@@ -2,8 +2,10 @@
   // Scout page (spec stories 59–61): X/Y Meetings present since the start
   // date, each Meeting newest first, and the Scout's RSVPs for upcoming and
   // answered Events. History comes from Go (it owns the start rule); the
-  // name and RSVPs are live.
+  // name and RSVPs are live. Anonymize (README) renames the Scout to Former
+  // Scout N, deactivates them and unlinks their Parents, after a confirm.
   import { resolve } from "$app/paths";
+  import { tick } from "svelte";
   import CaretRight from "phosphor-svelte/lib/CaretRight";
   import type { Api } from "./api";
   import type { Event, RSVPStay, ScoutHistory } from "./contract.gen";
@@ -72,6 +74,35 @@
     const { upcoming, past } = splitEvents(docsOf($events), today);
     return [...upcoming, ...past.filter((e) => answers.get(e.id) != null)];
   });
+
+  let confirming = $state(false);
+  let anonymizeFailed = $state(false);
+  let anonymizeButton: HTMLButtonElement | undefined = $state();
+  let confirmKeep: HTMLButtonElement | undefined = $state();
+
+  async function askAnonymize() {
+    confirming = true;
+    anonymizeFailed = false;
+    await tick();
+    confirmKeep?.focus();
+  }
+
+  async function keep() {
+    confirming = false;
+    await tick();
+    anonymizeButton?.focus();
+  }
+
+  async function anonymize() {
+    confirming = false;
+    try {
+      await api.anonymizeScout(scoutId);
+    } catch {
+      anonymizeFailed = true;
+    }
+    await tick();
+    anonymizeButton?.focus();
+  }
 
   const label = { going: "Going", notGoing: "Not going" } as const;
   // " · Overnight" / " · Saturday" (or " · Day") on an Event that asks.
@@ -150,5 +181,57 @@
         {/each}
       </ul>
     {/if}
+
+    {#if scout}
+      <h2>Anonymize</h2>
+      <p>
+        For a family's request to remove their Scout: renames them to "Former
+        Scout N", deactivates them and unlinks their Parents. Attendance and
+        RSVP counts stay.
+      </p>
+      {#if anonymizeFailed}
+        <p role="alert">Couldn't anonymize {fullName(scout)}. Try again.</p>
+      {/if}
+      {#if confirming}
+        <span
+          class="confirm-group"
+          role="group"
+          aria-label="Anonymize {fullName(scout)}?"
+        >
+          <button
+            type="button"
+            class="danger solid"
+            onclick={() => void anonymize()}
+          >
+            Yes, anonymize
+          </button>
+          <button
+            bind:this={confirmKeep}
+            type="button"
+            onclick={() => void keep()}
+          >
+            Keep
+          </button>
+        </span>
+      {:else}
+        <button
+          bind:this={anonymizeButton}
+          type="button"
+          class="danger"
+          onclick={() => void askAnonymize()}
+        >
+          Anonymize {fullName(scout)}
+        </button>
+      {/if}
+    {/if}
   {/if}
 </main>
+
+<style>
+  .confirm-group {
+    /* A real box (not display: contents) so the group role survives. */
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+</style>

@@ -28,7 +28,8 @@ const (
 	ErrorCodeBadRequest      ErrorCode = "bad_request"     // malformed or disallowed request body (400)
 	ErrorCodeNotFound        ErrorCode = "not_found"       // the thing named in the path doesn't exist (404)
 	ErrorCodeFixedRole       ErrorCode = "fixed_role"      // an Admin's role can't be changed from HQ (409)
-	ErrorCodeNotWaiting      ErrorCode = "not_waiting"     // only a Parent's (Waiting) request can be dismissed; a Leader is demoted instead (409)
+	ErrorCodeNotWaiting      ErrorCode = "not_waiting"     // only a Waiting request (role parent, no linked Scouts) can be dismissed (409)
+	ErrorCodeNotParent       ErrorCode = "not_parent"      // only a role parent user can be linked to Scouts; Leaders get no links (409)
 	ErrorCodeInUse           ErrorCode = "in_use"          // can't delete: other records point at it (409)
 	ErrorCodeDuplicateScout  ErrorCode = "duplicate_scout" // another Scout has this first + last name (409); inactiveMatchId when that Scout is inactive
 	ErrorCodeMeetingExists   ErrorCode = "meeting_exists"  // a Meeting already exists for that date (409)
@@ -63,9 +64,17 @@ type User struct {
 	DisplayName string    `json:"displayName" firestore:"displayName"`
 	Role        Role      `json:"role" firestore:"role"`
 	CreatedAt   time.Time `json:"createdAt" firestore:"createdAt"`
-	// Dismissed hides a Parent's Waiting request from the Access tab. It stays
-	// set across later sign-ins; making them a Leader (or demoting) clears it.
+	// Dismissed hides a Waiting request from the Access tab. It stays set
+	// across later sign-ins; making them a Leader (or demoting) or linking
+	// them to a Scout clears it.
 	Dismissed bool `json:"dismissed,omitempty" firestore:"dismissed,omitempty"`
+	// ScoutIDs are the Scouts the Admin linked this person to (ADR 0007).
+	// role parent with none is Waiting; with any, a Parent. Absent means none.
+	ScoutIDs []string `json:"scoutIds,omitempty" firestore:"scoutIds,omitempty"`
+	// TokensValidAfter is when the Admin's first link replaced the account's
+	// password and revoked its sessions: Go and the rules refuse ID tokens
+	// whose auth_time is earlier.
+	TokensValidAfter *time.Time `json:"tokensValidAfter,omitempty" firestore:"tokensValidAfter,omitempty"`
 }
 
 // Me is the body of GET /api/me: who the caller is, so HQ can route them.
@@ -152,13 +161,14 @@ type SetRSVP struct {
 	Stay   *RSVPStay   `json:"stay,omitempty" tstype:"RSVPStay"`
 }
 
-// UserSummary is one row of the Access tab.
+// UserSummary is one row of the Access tab. ScoutIDs is never null.
 type UserSummary struct {
-	UID         string `json:"uid"`
-	Email       string `json:"email"`
-	DisplayName string `json:"displayName"`
-	Role        Role   `json:"role"`
-	CreatedAt   string `json:"createdAt"` // RFC 3339, first sign-in
+	UID         string   `json:"uid"`
+	Email       string   `json:"email"`
+	DisplayName string   `json:"displayName"`
+	Role        Role     `json:"role"`
+	CreatedAt   string   `json:"createdAt"` // RFC 3339, first sign-in
+	ScoutIDs    []string `json:"scoutIds"`
 }
 
 // UserList is the body of GET /api/users (Admin only): everyone who has
@@ -171,6 +181,13 @@ type UserList struct {
 // parent or leader; admin is never set from HQ.
 type SetRole struct {
 	Role Role `json:"role"`
+}
+
+// SetUserScouts is the body of PUT /api/users/{uid}/scouts (Admin only):
+// the full set of Scouts that role parent user is linked to. Empty unlinks
+// them all, which makes them Waiting again.
+type SetUserScouts struct {
+	ScoutIDs []string `json:"scoutIds"`
 }
 
 // Scout is the Firestore doc scouts/{id}: one Scout on the Roster. Leaders

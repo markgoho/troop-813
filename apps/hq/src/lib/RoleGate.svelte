@@ -73,7 +73,10 @@
       <main class="gate">
         <Logo size="10rem" />
         <h1>Troop 813 HQ</h1>
-        <p>You're signed in. To use HQ, ask the Admin for access.</p>
+        <p>
+          You're signed in. Ask the Admin to link you to your Scout, or to give
+          you Leader access.
+        </p>
         {@render signOut()}
         {@render notice()}
       </main>

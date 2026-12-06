@@ -45,7 +45,7 @@ In `bun run dev`, "Sign in with Google" opens the Auth emulator's fake Google pa
 
 ## Anonymizing a Scout
 
-To anonymize a Scout (e.g. a family's deletion request): on the Roster tab, Edit their name to "Former Scout N" and Deactivate them; Attendance and RSVP counts stay right and the name is gone.
+To anonymize a Scout (e.g. a family's deletion request): open the Scout's page from the Roster and use Anonymize. It renames them "Former Scout N", deactivates them and unlinks their Parents in one step; Attendance and RSVP counts stay right and the name is gone.
 
 ## HQ Firebase config
 

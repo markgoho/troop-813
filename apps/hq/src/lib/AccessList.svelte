@@ -1,20 +1,33 @@
 <script lang="ts">
-  // Access tab (Admin only, spec stories 81–83): everyone who has signed in,
-  // newest first (Go orders it), with a Make Leader / Leader ✓ toggle.
-  // The Admin's own row is fixed; Go refuses it too. A Waiting request can be
-  // dismissed (after an inline confirm), which hides it for good.
+  // Access tab (Admin only, spec stories 81–83, ADR 0007): everyone who has
+  // signed in, newest first (Go orders it), in three groups. Waiting: signed
+  // in, not a Leader, no Scouts; the Admin links Scouts, makes a Leader, or
+  // dismisses (after an inline confirm), which hides the request for good.
+  // Parents: linked to Scouts; the Admin edits the links (none → Waiting).
+  // Leaders: a Leader ✓ toggle demotes. The Admin's own row is fixed; Go
+  // refuses it too.
   import { tick } from "svelte";
   import Announcer from "./Announcer.svelte";
   import type { Api } from "./api";
   import type { UserSummary } from "./contract.gen";
+  import { docsOf } from "./events";
+  import type { Live } from "./live";
+  import { byName, fullName } from "./scouts";
 
-  let { api, myUid }: { api: Api; myUid: string } = $props();
+  let { api, live, myUid }: { api: Api; live: Live; myUid: string } = $props();
+
+  // svelte-ignore state_referenced_locally
+  const scouts = live.scouts();
 
   let users = $state<UserSummary[] | null>(null);
   let failed = $state(false);
   let busy = $state<string | null>(null);
   let confirmingId = $state<string | null>(null);
-  // Spoken, not shown: the toggle's result.
+  // The row whose Scout picker is open, what's ticked, and a failed save.
+  let pickingId = $state<string | null>(null);
+  let picked = $state<string[]>([]);
+  let pickFailed = $state(false);
+  // Spoken, not shown: an action's result.
   let announcement = $state("");
 
   $effect(() => {
@@ -24,10 +37,47 @@
     );
   });
 
-  // Focus follows the inline confirm: into it when it opens, back to the
-  // row's Dismiss when it closes.
+  const waiting = $derived(
+    (users ?? []).filter((u) => u.role === "parent" && !u.scoutIds.length),
+  );
+  const parents = $derived(
+    (users ?? []).filter((u) => u.role === "parent" && u.scoutIds.length),
+  );
+  const leaders = $derived((users ?? []).filter((u) => u.role !== "parent"));
+
+  const scoutsById = $derived(new Map(docsOf($scouts).map((s) => [s.id, s])));
+
+  /** An email-link sign-in has no name until they add one: show the email. */
+  const who = (u: UserSummary) => u.displayName || u.email;
+
+  function scoutLabel(id: string): string | null {
+    const s = scoutsById.get(id);
+    if (!s) return null;
+    return s.active ? fullName(s) : `${fullName(s)} (inactive)`;
+  }
+
+  function linkedNames(u: UserSummary): string {
+    return [...u.scoutIds]
+      .map((id) => scoutsById.get(id))
+      .filter((s) => s !== undefined)
+      .sort(byName)
+      .map((s) => scoutLabel(s.id))
+      .join(", ");
+  }
+
+  /** Active Scouts, plus any inactive ones this person is already linked to. */
+  function options(u: UserSummary) {
+    return docsOf($scouts)
+      .filter((s) => s.active || u.scoutIds.includes(s.id))
+      .sort(byName);
+  }
+
+  // Focus follows the inline confirm and the picker: in when they open, back
+  // to the row's button when they close.
   const dismissButtons = $state<Record<string, HTMLButtonElement | null>>({});
+  const linkButtons = $state<Record<string, HTMLButtonElement | null>>({});
   let confirmKeep: HTMLButtonElement | undefined = $state();
+  let picker: HTMLFieldSetElement | undefined = $state();
 
   async function askDismiss(uid: string) {
     confirmingId = uid;
@@ -47,7 +97,7 @@
     try {
       await api.dismissUser(u.uid);
       users = users?.filter((x) => x.uid !== u.uid) ?? null;
-      announcement = `${u.displayName}'s request dismissed`;
+      announcement = `${who(u)}'s request dismissed`;
     } catch {
       failed = true;
     } finally {
@@ -63,13 +113,49 @@
       u.role = next;
       announcement =
         next === "leader"
-          ? `${u.displayName} is now a Leader`
-          : `${u.displayName} is no longer a Leader`;
+          ? `${who(u)} is now a Leader`
+          : `${who(u)} is no longer a Leader`;
     } catch {
       failed = true;
     } finally {
       busy = null;
     }
+  }
+
+  async function openPicker(u: UserSummary) {
+    confirmingId = null;
+    pickingId = u.uid;
+    picked = [...u.scoutIds];
+    pickFailed = false;
+    await tick();
+    picker?.querySelector("input")?.focus();
+  }
+
+  async function closePicker(uid: string) {
+    pickingId = null;
+    await tick();
+    linkButtons[uid]?.focus();
+  }
+
+  async function savePicker(e: SubmitEvent, u: UserSummary) {
+    e.preventDefault();
+    const ids = [...picked];
+    busy = u.uid;
+    pickFailed = false;
+    try {
+      await api.setUserScouts(u.uid, ids);
+    } catch {
+      pickFailed = true;
+      return;
+    } finally {
+      busy = null;
+    }
+    u.scoutIds = ids;
+    announcement = ids.length
+      ? `${who(u)} linked to ${linkedNames(u)}`
+      : `${who(u)} is Waiting again`;
+    // The row moved groups: its button is new, so focus it after the move.
+    await closePicker(u.uid);
   }
 </script>
 
@@ -82,77 +168,140 @@
   {#if users === null && !failed}
     <p role="status">Loading…</p>
   {:else if users}
-    <ul>
-      {#each users as u (u.uid)}
-        {@const fixed = u.uid === myUid || u.role === "admin"}
-        <li>
-          <span class="name">{u.displayName}</span>
-          <span class="email">{u.email}</span>
-          {#if u.role === "parent"}<span class="pill warn">Waiting</span>{/if}
-          <span class="actions">
-            {#if confirmingId === u.uid}
-              <span
-                class="confirm-group"
-                role="group"
-                aria-label="Dismiss {u.displayName}'s request?"
-              >
-                <button
-                  type="button"
-                  class="danger solid"
-                  onclick={() => void dismiss(u)}
-                >
-                  Yes, dismiss
-                </button>
-                <button
-                  bind:this={confirmKeep}
-                  type="button"
-                  onclick={() => void keep(u.uid)}
-                >
-                  Keep
-                </button>
-              </span>
-            {:else}
-              {#if u.role === "parent"}
-                <button
-                  bind:this={dismissButtons[u.uid]}
-                  type="button"
-                  class="danger"
-                  disabled={busy === u.uid}
-                  aria-label="Dismiss request: {u.displayName}"
-                  onclick={() => void askDismiss(u.uid)}
-                >
-                  Dismiss
-                </button>
-              {/if}
-              <button
-                type="button"
-                disabled={fixed || busy === u.uid}
-                aria-label={u.role === "parent"
-                  ? `Make Leader: ${u.displayName}`
-                  : `Remove Leader: ${u.displayName}`}
-                aria-describedby={fixed ? `fixed-${u.uid}` : undefined}
-                onclick={() => void toggle(u)}
-              >
-                {u.role === "parent" ? "Make Leader" : "Leader ✓"}
-              </button>
-            {/if}
-          </span>
-          {#if fixed}
-            <span id="fixed-{u.uid}" class="sr-only">
-              {u.uid === myUid
-                ? "You can't change your own access"
-                : "Admins always have access"}
-            </span>
-          {/if}
-        </li>
-      {/each}
+    <h2 id="waiting-heading">Waiting</h2>
+    {#if waiting.length}
+      <ul aria-labelledby="waiting-heading">
+        {#each waiting as u (u.uid)}{@render userRow(u)}{/each}
+      </ul>
+    {:else}
+      <p>Nobody is waiting.</p>
+    {/if}
+
+    <h2 id="parents-heading">Parents</h2>
+    {#if parents.length}
+      <ul aria-labelledby="parents-heading">
+        {#each parents as u (u.uid)}{@render userRow(u)}{/each}
+      </ul>
+    {:else}
+      <p>No Parents yet.</p>
+    {/if}
+
+    <h2 id="leaders-heading">Leaders</h2>
+    <ul aria-labelledby="leaders-heading">
+      {#each leaders as u (u.uid)}{@render userRow(u)}{/each}
     </ul>
   {/if}
 </main>
 
+{#snippet userRow(u: UserSummary)}
+  {@const fixed = u.uid === myUid || u.role === "admin"}
+  {@const isParent = u.role === "parent"}
+  <li>
+    <span class="name">{who(u)}</span>
+    {#if u.displayName}<span class="email">{u.email}</span>{/if}
+    {#if isParent && u.scoutIds.length}
+      <span class="scouts">{linkedNames(u)}</span>
+    {/if}
+    {#if pickingId === u.uid}
+      <form class="picker" onsubmit={(e) => void savePicker(e, u)}>
+        <fieldset bind:this={picker}>
+          <legend>Scouts for {who(u)}</legend>
+          {#each options(u) as s (s.id)}
+            <label>
+              <input type="checkbox" value={s.id} bind:group={picked} />
+              {scoutLabel(s.id)}
+            </label>
+          {:else}
+            <p>No active Scouts on the Roster.</p>
+          {/each}
+          {#if pickFailed}
+            <p role="alert">Couldn't save {who(u)}'s Scouts. Try again.</p>
+          {/if}
+          <span class="buttons">
+            <button type="submit" disabled={busy === u.uid}>Save</button>
+            <button type="button" onclick={() => void closePicker(u.uid)}>
+              Cancel
+            </button>
+          </span>
+        </fieldset>
+      </form>
+    {:else}
+      <span class="actions">
+        {#if confirmingId === u.uid}
+          <span
+            class="confirm-group"
+            role="group"
+            aria-label="Dismiss {who(u)}'s request?"
+          >
+            <button
+              type="button"
+              class="danger solid"
+              onclick={() => void dismiss(u)}
+            >
+              Yes, dismiss
+            </button>
+            <button
+              bind:this={confirmKeep}
+              type="button"
+              onclick={() => void keep(u.uid)}
+            >
+              Keep
+            </button>
+          </span>
+        {:else}
+          {#if isParent}
+            <button
+              bind:this={linkButtons[u.uid]}
+              type="button"
+              disabled={busy === u.uid}
+              aria-label="{u.scoutIds.length
+                ? 'Edit Scouts'
+                : 'Link Scouts'}: {who(u)}"
+              onclick={() => void openPicker(u)}
+            >
+              {u.scoutIds.length ? "Edit Scouts" : "Link Scouts"}
+            </button>
+          {/if}
+          {#if isParent && !u.scoutIds.length}
+            <button
+              bind:this={dismissButtons[u.uid]}
+              type="button"
+              class="danger"
+              disabled={busy === u.uid}
+              aria-label="Dismiss request: {who(u)}"
+              onclick={() => void askDismiss(u.uid)}
+            >
+              Dismiss
+            </button>
+          {/if}
+          <button
+            type="button"
+            disabled={fixed || busy === u.uid}
+            aria-label={isParent
+              ? `Make Leader: ${who(u)}`
+              : `Remove Leader: ${who(u)}`}
+            aria-describedby={fixed ? `fixed-${u.uid}` : undefined}
+            onclick={() => void toggle(u)}
+          >
+            {isParent ? "Make Leader" : "Leader ✓"}
+          </button>
+        {/if}
+      </span>
+    {/if}
+    {#if fixed}
+      <span id="fixed-{u.uid}" class="sr-only">
+        {u.uid === myUid
+          ? "You can't change your own access"
+          : "Admins always have access"}
+      </span>
+    {/if}
+  </li>
+{/snippet}
+
 <style>
   .actions,
-  .confirm-group {
+  .confirm-group,
+  .buttons {
     /* A real box (not display: contents) so the group role survives. */
     display: inline-flex;
     flex-wrap: wrap;
@@ -161,5 +310,30 @@
   }
   .actions {
     margin-left: auto;
+  }
+  .scouts {
+    flex-basis: 100%;
+  }
+  .picker {
+    flex-basis: 100%;
+  }
+  fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+  fieldset label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+  }
+  fieldset input {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 </style>

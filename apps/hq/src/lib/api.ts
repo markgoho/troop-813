@@ -24,6 +24,7 @@ import type {
   ScoutHistory,
   SetRole,
   SetRSVP,
+  SetUserScouts,
   StartMeetingResponse,
   UserList,
 } from "./contract.gen";
@@ -36,8 +37,13 @@ export interface Api {
   users(): Promise<UserList>;
   /** Admin only: Parent↔Leader. Applies on that person's next request. */
   setRole(uid: string, role: "parent" | "leader"): Promise<void>;
-  /** Admin only: hide a Parent's Waiting request. 409 not_waiting for a Leader or Admin. */
+  /** Admin only: hide a Waiting request. 409 not_waiting for anyone not Waiting. */
   dismissUser(uid: string): Promise<void>;
+  /**
+   * Admin only: replace the Scouts a role parent user is linked to; [] makes
+   * them Waiting again. ApiError 409 not_parent for a Leader or Admin.
+   */
+  setUserScouts(uid: string, scoutIds: string[]): Promise<void>;
   /** Adds an Event (not cancelled); resolves to its id. */
   createEvent(input: EventInput): Promise<EventCreated>;
   /** Replaces an Event's name, dates and location; keeps cancelled. */
@@ -66,6 +72,8 @@ export interface Api {
   reactivateScout(id: string): Promise<void>;
   /** Leader only: ApiError 409 in_use while the Scout has Attendance or RSVPs. */
   deleteScout(id: string): Promise<void>;
+  /** Leader only: renames to "Former Scout N", deactivates, and unlinks every Parent. */
+  anonymizeScout(id: string): Promise<void>;
   /**
    * Admin only: starts (or re-opens) today's Meeting and issues a new Kiosk
    * session. ApiError 409 too_late from 22:00 New York time.
@@ -184,6 +192,16 @@ export function httpApi(
         `/api/users/${encodeURIComponent(uid)}/dismiss`,
       );
     },
+    setUserScouts: async (uid, scoutIds) => {
+      const body: SetUserScouts = { scoutIds };
+      await send(
+        fetchFn,
+        token,
+        "PUT",
+        `/api/users/${encodeURIComponent(uid)}/scouts`,
+        body,
+      );
+    },
     createEvent: async (input) => {
       const res = await send(fetchFn, token, "POST", "/api/events", input);
       return (await res.json()) as EventCreated;
@@ -226,6 +244,9 @@ export function httpApi(
     },
     deleteScout: async (id) => {
       await send(fetchFn, token, "DELETE", scoutPath(id));
+    },
+    anonymizeScout: async (id) => {
+      await send(fetchFn, token, "POST", `${scoutPath(id)}/anonymize`);
     },
     startMeeting: async () => {
       const res = await send(fetchFn, token, "POST", "/api/kiosk/start");

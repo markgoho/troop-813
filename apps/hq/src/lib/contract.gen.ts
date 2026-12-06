@@ -35,7 +35,8 @@ export const ErrorCodeInternal = "internal"; // server-side failure, e.g. Firest
 export const ErrorCodeBadRequest = "bad_request"; // malformed or disallowed request body (400)
 export const ErrorCodeNotFound = "not_found"; // the thing named in the path doesn't exist (404)
 export const ErrorCodeFixedRole = "fixed_role"; // an Admin's role can't be changed from HQ (409)
-export const ErrorCodeNotWaiting = "not_waiting"; // only a Parent's (Waiting) request can be dismissed; a Leader is demoted instead (409)
+export const ErrorCodeNotWaiting = "not_waiting"; // only a Waiting request (role parent, no linked Scouts) can be dismissed (409)
+export const ErrorCodeNotParent = "not_parent"; // only a role parent user can be linked to Scouts; Leaders get no links (409)
 export const ErrorCodeInUse = "in_use"; // can't delete: other records point at it (409)
 export const ErrorCodeDuplicateScout = "duplicate_scout"; // another Scout has this first + last name (409); inactiveMatchId when that Scout is inactive
 export const ErrorCodeMeetingExists = "meeting_exists"; // a Meeting already exists for that date (409)
@@ -50,6 +51,7 @@ export type ErrorCode =
   | typeof ErrorCodeNotFound
   | typeof ErrorCodeFixedRole
   | typeof ErrorCodeNotWaiting
+  | typeof ErrorCodeNotParent
   | typeof ErrorCodeInUse
   | typeof ErrorCodeDuplicateScout
   | typeof ErrorCodeMeetingExists
@@ -86,10 +88,22 @@ export interface User {
   role: Role;
   createdAt: Timestamp;
   /**
-   * Dismissed hides a Parent's Waiting request from the Access tab. It stays
-   * set across later sign-ins; making them a Leader (or demoting) clears it.
+   * Dismissed hides a Waiting request from the Access tab. It stays set
+   * across later sign-ins; making them a Leader (or demoting) or linking
+   * them to a Scout clears it.
    */
   dismissed?: boolean;
+  /**
+   * ScoutIDs are the Scouts the Admin linked this person to (ADR 0007).
+   * role parent with none is Waiting; with any, a Parent. Absent means none.
+   */
+  scoutIds?: string[];
+  /**
+   * TokensValidAfter is when the Admin's first link replaced the account's
+   * password and revoked its sessions: Go and the rules refuse ID tokens
+   * whose auth_time is earlier.
+   */
+  tokensValidAfter?: Timestamp;
 }
 /**
  * Me is the body of GET /api/me: who the caller is, so HQ can route them.
@@ -181,7 +195,7 @@ export interface SetRSVP {
   stay?: RSVPStay;
 }
 /**
- * UserSummary is one row of the Access tab.
+ * UserSummary is one row of the Access tab. ScoutIDs is never null.
  */
 export interface UserSummary {
   uid: string;
@@ -189,6 +203,7 @@ export interface UserSummary {
   displayName: string;
   role: Role;
   createdAt: string; // RFC 3339, first sign-in
+  scoutIds: string[];
 }
 /**
  * UserList is the body of GET /api/users (Admin only): everyone who has
@@ -203,6 +218,14 @@ export interface UserList {
  */
 export interface SetRole {
   role: Role;
+}
+/**
+ * SetUserScouts is the body of PUT /api/users/{uid}/scouts (Admin only):
+ * the full set of Scouts that role parent user is linked to. Empty unlinks
+ * them all, which makes them Waiting again.
+ */
+export interface SetUserScouts {
+  scoutIds: string[];
 }
 /**
  * Scout is the Firestore doc scouts/{id}: one Scout on the Roster. Leaders

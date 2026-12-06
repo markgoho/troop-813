@@ -80,6 +80,11 @@ func (h Handlers) Reactivate(w http.ResponseWriter, r *http.Request) {
 	h.done(w, r, "reactivate scout", Reactivate(r.Context(), h.FS, r.PathValue("id")))
 }
 
+// Anonymize is POST /api/scouts/{id}/anonymize → 204; 404 not_found.
+func (h Handlers) Anonymize(w http.ResponseWriter, r *http.Request) {
+	h.done(w, r, "anonymize scout", Anonymize(r.Context(), h.FS, r.PathValue("id")))
+}
+
 // Delete is DELETE /api/scouts/{id} → 204; 409 in_use while the Scout has
 // Attendance or RSVPs.
 func (h Handlers) Delete(w http.ResponseWriter, r *http.Request) {

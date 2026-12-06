@@ -3,6 +3,7 @@ package access_test
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -68,8 +69,8 @@ func TestAdminListsEveryoneNewestSignInFirst(t *testing.T) {
 		t.Fatalf("order = %v, want [u-blake u-avery u-admin]", got)
 	}
 	// DefaultNow is 19:00 NY (00:00Z) + 2h.
-	want := contract.UserSummary{UID: "u-blake", Email: "blake.fictional@example.com", DisplayName: "Blake Fictional", Role: contract.RoleParent, CreatedAt: "2026-11-10T02:00:00Z"}
-	if l.Users[0] != want {
+	want := contract.UserSummary{UID: "u-blake", Email: "blake.fictional@example.com", DisplayName: "Blake Fictional", Role: contract.RoleParent, CreatedAt: "2026-11-10T02:00:00Z", ScoutIDs: []string{}}
+	if !reflect.DeepEqual(l.Users[0], want) {
 		t.Fatalf("first row = %+v, want %+v", l.Users[0], want)
 	}
 }

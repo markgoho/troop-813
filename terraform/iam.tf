@@ -16,10 +16,11 @@ resource "google_project_iam_member" "api_runtime_firestore" {
 }
 
 # Read Auth users (internal/auth falls back to GetUser for a first sign-in's
-# email/name).
+# email/name) and manage them: linking a Parent replaces the account's
+# password and revokes its sessions (ADR 0007, access.SetScouts).
 resource "google_project_iam_member" "api_runtime_auth" {
   project = local.project
-  role    = "roles/firebaseauth.viewer"
+  role    = "roles/firebaseauth.admin"
   member  = google_service_account.api_runtime.member
 }
 

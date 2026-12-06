@@ -11,12 +11,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/markgoho/troop-813/api/internal/auth"
 	"github.com/markgoho/troop-813/api/internal/clock"
 	"github.com/markgoho/troop-813/api/internal/contract"
 	"github.com/markgoho/troop-813/api/internal/meeting"
@@ -155,7 +157,8 @@ func setActive(ctx context.Context, fs *firestore.Client, id string, active bool
 
 // Delete removes a Scout who has no Attendance (undone or not) and no RSVP
 // doc, even a cleared one: their history would be lost (ADR 0004). Otherwise
-// ErrInUse. A live Meeting's handoffOrder and notFound drop the Scout.
+// ErrInUse. A live Meeting's handoffOrder and notFound drop the Scout, and
+// every Parent linked to it loses the link (ADR 0007).
 func Delete(ctx context.Context, fs *firestore.Client, id string) error {
 	if id == "" || strings.Contains(id, "/") {
 		return ErrNotFound
@@ -184,11 +187,97 @@ func Delete(ctx context.Context, fs *firestore.Client, id string) error {
 		if err != nil {
 			return err
 		}
+		parents, err := linkedUsers(tx, fs, id)
+		if err != nil {
+			return err
+		}
 		if err := tx.Delete(ref); err != nil {
+			return err
+		}
+		if err := unlink(tx, parents, id); err != nil {
 			return err
 		}
 		return live.RemoveScout(tx, id)
 	}))
+}
+
+// Anonymize is the README's anonymizing procedure in one write: the Scout is
+// renamed "Former Scout N" (N one more than any other Former Scout's),
+// deactivated and unlinked from every Parent (ADR 0007). Attendance and RSVPs
+// stay. A Scout already named Former Scout N keeps the name. ErrNotFound if
+// there is no such Scout.
+func Anonymize(ctx context.Context, fs *firestore.Client, id string) error {
+	if id == "" || strings.Contains(id, "/") {
+		return ErrNotFound
+	}
+	return wrap("anonymize", fs.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		all, err := readAll(tx, fs)
+		if err != nil {
+			return err
+		}
+		self := find(all, id)
+		if self == nil {
+			return ErrNotFound
+		}
+		last := self.LastName
+		if _, ok := formerScout(self.Scout); !ok {
+			n := 0
+			for _, e := range all {
+				if k, ok := formerScout(e.Scout); ok && k > n {
+					n = k
+				}
+			}
+			last = fmt.Sprintf("%s %d", formerLast, n+1)
+		}
+		parents, err := linkedUsers(tx, fs, id)
+		if err != nil {
+			return err
+		}
+		if err := tx.Update(fs.Collection(Scouts).Doc(id), []firestore.Update{
+			{Path: "firstName", Value: formerFirst},
+			{Path: "lastName", Value: last},
+			{Path: "active", Value: false},
+		}); err != nil {
+			return err
+		}
+		return unlink(tx, parents, id)
+	}))
+}
+
+const formerFirst, formerLast = "Former", "Scout"
+
+// formerScout reports N for a Scout named "Former Scout N".
+func formerScout(s contract.Scout) (int, bool) {
+	rest, ok := strings.CutPrefix(s.LastName, formerLast+" ")
+	if s.FirstName != formerFirst || !ok {
+		return 0, false
+	}
+	n, err := strconv.Atoi(rest)
+	return n, err == nil && n > 0
+}
+
+// linkedUsers reads every users doc linked to Scout id. Transactions read
+// before they write, so call it before any tx write.
+func linkedUsers(tx *firestore.Transaction, fs *firestore.Client, id string) ([]*firestore.DocumentRef, error) {
+	q := fs.Collection(auth.Users).Where("scoutIds", "array-contains", id)
+	snaps, err := tx.Documents(q).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("read users linked to %s: %w", id, err)
+	}
+	refs := make([]*firestore.DocumentRef, len(snaps))
+	for i, s := range snaps {
+		refs[i] = s.Ref
+	}
+	return refs, nil
+}
+
+func unlink(tx *firestore.Transaction, users []*firestore.DocumentRef, id string) error {
+	for _, ref := range users {
+		if err := tx.Update(ref, []firestore.Update{{Path: "scoutIds", Value: firestore.ArrayRemove(id)}}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func names(firstName, lastName string) (string, string, error) {

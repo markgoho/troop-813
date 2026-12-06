@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"cloud.google.com/go/firestore"
+	fbauth "firebase.google.com/go/v4/auth"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -16,13 +18,16 @@ import (
 	"github.com/markgoho/troop-813/api/internal/router"
 )
 
-// Handlers serves the Access tab. Mount List, SetRole and Dismiss Admin-only.
+// Handlers serves the Access tab. Mount List, SetRole, SetScouts and
+// Dismiss Admin-only.
 type Handlers struct {
-	FS *firestore.Client
+	FS     *firestore.Client
+	Auth   *fbauth.Client
+	Logger *slog.Logger // nil discards; log IDs, never names
 }
 
 // List is GET /api/users: everyone who has signed in, newest first, minus
-// Parents whose Waiting request the Admin dismissed.
+// Waiting requests the Admin dismissed.
 func (h Handlers) List(w http.ResponseWriter, r *http.Request) {
 	snaps, err := h.FS.Collection(auth.Users).OrderBy("createdAt", firestore.Desc).Documents(r.Context()).GetAll()
 	if err != nil {
@@ -36,20 +41,26 @@ func (h Handlers) List(w http.ResponseWriter, r *http.Request) {
 			router.WriteError(w, http.StatusInternalServerError, contract.ErrorCodeInternal)
 			return
 		}
-		if u.Dismissed && u.Role == contract.RoleParent {
+		if u.Dismissed && waiting(u.Role, u.ScoutIDs) {
 			continue
 		}
 		out.Users = append(out.Users, contract.UserSummary{
 			UID: s.Ref.ID, Email: u.Email, DisplayName: u.DisplayName, Role: u.Role,
 			CreatedAt: u.CreatedAt.UTC().Format(time.RFC3339),
+			ScoutIDs:  append([]string{}, u.ScoutIDs...),
 		})
 	}
 	router.WriteJSON(w, http.StatusOK, out)
 }
 
+// waiting is GLOSSARY's Waiting: signed in, role parent, no linked Scouts.
+func waiting(role contract.Role, scoutIDs []string) bool {
+	return role == contract.RoleParent && len(scoutIDs) == 0
+}
+
 var (
 	errFixed      = errors.New("access: admin role is fixed")
-	errNotWaiting = errors.New("access: only a Parent's request can be dismissed")
+	errNotWaiting = errors.New("access: only a Waiting request can be dismissed")
 )
 
 // SetRole is PUT /api/users/{uid}/role: Parent↔Leader. Never touches an
@@ -93,10 +104,10 @@ func (h Handlers) SetRole(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Dismiss is POST /api/users/{uid}/dismiss: hide a Parent's Waiting request
-// (an accidental sign-in, someone who isn't a Leader). Their users doc stays,
-// so signing in again doesn't bring the request back and Parent access is
-// unchanged. Leaders and Admins are refused: demote a Leader instead.
+// Dismiss is POST /api/users/{uid}/dismiss: hide a Waiting request (an
+// accidental sign-in, someone who isn't in the troop). Their users doc stays,
+// so signing in again doesn't bring the request back. Anyone not Waiting is
+// refused: demote a Leader, or remove a Parent's links, instead.
 func (h Handlers) Dismiss(w http.ResponseWriter, r *http.Request) {
 	ref := h.FS.Collection(auth.Users).Doc(r.PathValue("uid"))
 	err := h.FS.RunTransaction(r.Context(), func(_ context.Context, tx *firestore.Transaction) error {
@@ -104,7 +115,11 @@ func (h Handlers) Dismiss(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if role, _ := snap.DataAt("role"); role != string(contract.RoleParent) {
+		var u contract.User
+		if err := snap.DataTo(&u); err != nil {
+			return err
+		}
+		if !waiting(u.Role, u.ScoutIDs) {
 			return errNotWaiting
 		}
 		return tx.Update(ref, []firestore.Update{{Path: "dismissed", Value: true}})

@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
 import { tick } from "svelte";
 import { Timestamp } from "firebase/firestore";
 import { describe, expect, test, vi } from "vitest";
@@ -198,6 +199,62 @@ describe("Scout page", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(
         "Couldn't load attendance. Reload to try again.",
       ),
+    );
+  });
+
+  test("Anonymize asks first, then anonymizes the Scout", async () => {
+    const anonymizeScout = vi.fn(async () => {});
+    const api = fakeApi({
+      scoutHistory: vi.fn(async () => history),
+      anonymizeScout,
+    });
+    const live = fakeLive();
+    live.scoutsStore.set(ready([scout("a1", "Avery", "Quill")]));
+    live.eventsStore.set(ready([]));
+    live.rsvpsStore.set(ready([]));
+    render(ScoutPage, { api, live, scoutId: "a1", today: "2026-11-09" });
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Anonymize Avery Quill" }),
+    );
+    const confirm = screen.getByRole("group", {
+      name: "Anonymize Avery Quill?",
+    });
+    const keep = within(confirm).getByRole("button", { name: "Keep" });
+    expect(keep).toHaveFocus();
+    await userEvent.click(keep);
+    expect(anonymizeScout).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Anonymize Avery Quill" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Yes, anonymize" }),
+    );
+    expect(anonymizeScout).toHaveBeenCalledWith("a1");
+  });
+
+  test("a failed Anonymize says so", async () => {
+    const api = fakeApi({
+      scoutHistory: vi.fn(async () => history),
+      anonymizeScout: vi.fn(async () => {
+        throw new ApiError(500, { code: "internal" });
+      }),
+    });
+    const live = fakeLive();
+    live.scoutsStore.set(ready([scout("a1", "Avery", "Quill")]));
+    live.eventsStore.set(ready([]));
+    live.rsvpsStore.set(ready([]));
+    render(ScoutPage, { api, live, scoutId: "a1", today: "2026-11-09" });
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Anonymize Avery Quill" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Yes, anonymize" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't anonymize Avery Quill. Try again.",
     );
   });
 });

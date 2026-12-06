@@ -13,12 +13,46 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.uid == uid;
     }
 
+    // Go's sign-in checks (internal/auth, ADR 0007), for Leaders and Parents:
+    // a password sign-in must have a verified email (only an email link
+    // verifies it), and a token must be newer than users/{uid}.tokensValidAfter
+    // (set when the Admin's first link or a promotion signed the account out).
+    // Every claim is read with a default: a missing one would deny.
+    function verifiedSignIn() {
+      let token = request.auth.token;
+      return !(token.get('firebase', {}).get('sign_in_provider', '') == 'password'
+        && token.get('email_verified', false) != true);
+    }
+    function fresh(user) {
+      return !('tokensValidAfter' in user)
+        || request.auth.token.get('auth_time', 0) * 1000 >= user.tokensValidAfter.toMillis();
+    }
+    function userDoc() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
     // A Leader (Admin included), by the role Go stored in users/{uid}.
     function isLeader() {
-      let user = /databases/$(database)/documents/users/$(request.auth.uid);
       return request.auth != null
-        && exists(user)
-        && get(user).data.role in ['leader', 'admin'];
+        && exists(userDoc())
+        && get(userDoc()).data.role in ['leader', 'admin']
+        && verifiedSignIn()
+        && fresh(get(userDoc()).data);
+    }
+
+    // A Parent: role parent with at least one linked Scout (none is Waiting,
+    // who reads nothing). Links are read on every request, so unlinking
+    // applies to the next read.
+    function isParent() {
+      return request.auth != null
+        && exists(userDoc())
+        && get(userDoc()).data.role == 'parent'
+        && get(userDoc()).data.get('scoutIds', []).size() > 0
+        && verifiedSignIn()
+        && fresh(get(userDoc()).data);
+    }
+    function linked(scoutId) {
+      return scoutId in get(userDoc()).data.get('scoutIds', []);
     }
 
     // The Meeting Kiosk: signed in with the custom token Go minted at Start
@@ -55,21 +89,26 @@ service cloud.firestore {
     }
 
     // The Roster tab lists scouts live (onSnapshot = list) and opens Scouts
-    // (get); the Kiosk lists them for its name list.
+    // (get); the Kiosk lists them for its name list. A Parent gets each of
+    // their own Scouts' docs, one by one (never a list).
     match /scouts/{scoutId} {
       allow read: if isLeader() || isKiosk();
+      allow get: if isParent() && linked(scoutId);
     }
 
     // The Events tab and Event page list Events and every RSVP live. The
     // Kiosk lists Events for its RSVP cards, and reads an RSVP only for a
     // Scout checked in on its Meeting (query rsvps where scoutId == that
-    // Scout), so one Scout never sees another's answers.
+    // Scout), so one Scout never sees another's answers. A Parent lists
+    // Events, and reads RSVPs of their own Scouts only (query rsvps where
+    // scoutId == one of them).
     match /events/{eventId} {
-      allow read: if isLeader() || isKiosk();
+      allow read: if isLeader() || isKiosk() || isParent();
     }
     match /rsvps/{rsvpId} {
       allow read: if isLeader() || (isKiosk()
-        && resource.data.scoutId in get(/databases/$(database)/documents/meetings/$(request.auth.token.meetingId)).data.checkedIn.keys());
+        && resource.data.scoutId in get(/databases/$(database)/documents/meetings/$(request.auth.token.meetingId)).data.checkedIn.keys())
+        || (isParent() && linked(resource.data.scoutId));
     }
   }
 }

@@ -4,8 +4,8 @@
 //
 // A request resolves to:
 //   - Leader{UID, IsAdmin}: users/{uid}.role is leader or admin.
-//   - Parent{UID}: signed in with any other role, or signing in for the first
-//     time (users/{uid} is then created with role parent).
+//   - Parent{UID, ScoutIDs}: signed in with any other role, or signing in for
+//     the first time (users/{uid} is then created with role parent).
 //   - Kiosk{SessionID, MeetingID}: a Kiosk custom-token sign-in whose
 //     kioskSessions doc is still valid (see Authenticator.kiosk).
 //   - rejected (router.ErrUnauthenticated): no token, an invalid one, a
@@ -47,9 +47,11 @@ func (l Leader) Is(a router.Accept) bool {
 	return a == router.Leader || (a == router.Admin && l.IsAdmin)
 }
 
-// Parent is a signed-in caller who isn't a Leader.
+// Parent is a signed-in caller who isn't a Leader. ScoutIDs are the Scouts
+// the Admin linked them to, read on every request: none means Waiting.
 type Parent struct {
-	UID string
+	UID      string
+	ScoutIDs []string
 }
 
 // Is implements router.Caller.
@@ -140,9 +142,9 @@ func (a *Authenticator) Authenticate(r *http.Request) (router.Caller, error) {
 	case contract.RoleLeader:
 		return Leader{UID: tok.UID}, nil
 	case contract.RoleParent:
-		return Parent{UID: tok.UID}, nil
+		return Parent{UID: tok.UID, ScoutIDs: u.ScoutIDs}, nil
 	default:
-		// An unknown role gets the least access.
+		// An unknown role gets the least access: no links.
 		return Parent{UID: tok.UID}, nil
 	}
 }

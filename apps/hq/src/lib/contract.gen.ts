@@ -107,10 +107,13 @@ export interface User {
 }
 /**
  * Me is the body of GET /api/me: who the caller is, so HQ can route them.
+ * ScoutIDs (never null) are a parent's linked Scouts: none is Waiting, any
+ * is a Parent, who gets the Parent screen (ADR 0007). Leaders get [].
  */
 export interface Me {
   uid: string;
   role: Role;
+  scoutIds: string[];
 }
 /**
  * Event is the Firestore doc events/{id}: a non-Meeting troop activity
@@ -159,14 +162,20 @@ export const RSVPStayDay = "day";
 export type RSVPStay = typeof RSVPStayOvernight | typeof RSVPStayDay;
 /**
  * RSVPEntry is one change to an RSVP (ADR 0004). AttendanceID is the Kiosk
- * check-in the answer was given in, or null for a Leader's change. A null
- * Answer is a clear: the Kiosk asks the Scout again.
+ * check-in the answer was given in, or null for a Leader's or a Parent's
+ * change. A null Answer is a clear: the Kiosk asks the Scout again.
  */
 export interface RSVPEntry {
   answer: RSVPAnswer | null;
   at: Timestamp;
-  by: string; // a Leader's uid or a kioskSessionId
+  by: string; // a Leader's or Parent's uid, or a kioskSessionId
   attendanceId: string | null;
+  /**
+   * ByParent marks a Parent's change (ADR 0007); By is then their uid. The
+   * Event page names them through GET /api/parents. No name is stored here:
+   * the Kiosk and the Scout's other Parents read this doc.
+   */
+  byParent?: boolean;
   /**
    * Stay is set only with a going answer on an Event that asks for it.
    */
@@ -193,6 +202,31 @@ export interface RSVP {
 export interface SetRSVP {
   answer: RSVPAnswer | null;
   stay?: RSVPStay;
+}
+/**
+ * ParentSetRSVPRequest is the body of PUT /api/parent/rsvps (Parent only):
+ * a Parent's Going / Not going (no clearing) for one of their linked Scouts,
+ * with a Stay on an Event that asks for one.
+ */
+export interface ParentSetRSVPRequest {
+  eventId: string;
+  scoutId: string;
+  answer: RSVPAnswer;
+  stay?: RSVPStay;
+}
+/**
+ * ParentSummary names a role parent user for the Event page's History:
+ * DisplayName, or the email when they have none.
+ */
+export interface ParentSummary {
+  uid: string;
+  name: string;
+}
+/**
+ * ParentList is the body of GET /api/parents (any Leader).
+ */
+export interface ParentList {
+  parents: ParentSummary[];
 }
 /**
  * UserSummary is one row of the Access tab. ScoutIDs is never null.

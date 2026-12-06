@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Sends each person where they belong (spec story 86): signed out → sign-in,
-  // Kiosk token → onKiosk (/kiosk), Parent → waiting page, Leader or Admin →
-  // the Leader screens (children). The role comes from Go (GET /api/me) on
-  // every load, never from the client.
+  // Sends each person where they belong (spec story 86, ADR 0007): signed
+  // out → sign-in, Kiosk token → onKiosk (/kiosk), Leader or Admin → the
+  // Leader screens (children), a Parent (linked to Scouts) → the Parent
+  // screen (parent), anyone else → the Waiting page. Role and links come from
+  // Go (GET /api/me) on every load, never from the client.
   import type { Snippet } from "svelte";
   import { ApiError, type Api } from "./api";
   import Logo from "./Logo.svelte";
@@ -16,12 +17,14 @@
     api,
     onKiosk,
     children,
+    parent,
   }: {
     session: Session;
     api: Api;
     /** Called when the tablet's Kiosk session lands here; the layout navigates to /kiosk. */
     onKiosk: () => void;
     children: Snippet<[Me]>;
+    parent: Snippet<[Me]>;
   } = $props();
 
   // undefined until the session reports in (Firebase restores it asynchronously).
@@ -78,6 +81,8 @@
   {:then caller}
     {#if caller.role === "leader" || caller.role === "admin"}
       {@render children(caller)}
+    {:else if caller.scoutIds.length > 0}
+      {@render parent(caller)}
     {:else}
       <main class="gate">
         <Logo size="10rem" />

@@ -50,7 +50,11 @@ function setup(
   return { session, live, api };
 }
 
-const asAdmin = async (): Promise<Me> => ({ uid: "u-admin", role: "admin" });
+const asAdmin = async (): Promise<Me> => ({
+  uid: "u-admin",
+  role: "admin",
+  scoutIds: [],
+});
 
 // The tap guard is covered in KioskGuard.test.ts; these tests tap at once.
 beforeEach(() => {
@@ -166,7 +170,7 @@ describe("Kiosk unlock", () => {
   for (const role of ["leader", "parent"] as const) {
     test(`a ${role} can't unlock the Kiosk`, async () => {
       const { session } = setup(google, {
-        me: async () => ({ uid: "u-1", role }),
+        me: async () => ({ uid: "u-1", role, scoutIds: [] }),
       });
 
       expect(

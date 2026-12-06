@@ -78,6 +78,8 @@ func Routes(d Deps) *router.Router {
 	r.Gated("POST /api/kiosk/not-found", []router.Accept{router.Kiosk}, mtg.KioskNotFound)
 	rs := rsvp.Handlers{FS: d.Firestore, Logger: d.Logger}
 	r.Gated("PUT /api/kiosk/rsvps", []router.Accept{router.Kiosk}, rs.KioskSet)
+	r.Gated("PUT /api/parent/rsvps", []router.Accept{router.Parent}, rs.ParentSet)
+	r.Gated("GET /api/parents", leader, acc.Parents)
 	r.Gated("GET /api/meetings/{date}/attendance/{id}/rsvp-rollback", leader, mtg.RSVPRollbackPreview)
 	r.Gated("POST /api/kiosk/wake", leader, mtg.Wake)
 	return r
@@ -94,7 +96,11 @@ func me(w http.ResponseWriter, r *http.Request) {
 			role = contract.RoleAdmin
 		}
 	}
-	router.WriteJSON(w, http.StatusOK, contract.Me{UID: auth.UID(c), Role: role})
+	links := []string{}
+	if p, ok := c.(auth.Parent); ok {
+		links = append(links, p.ScoutIDs...)
+	}
+	router.WriteJSON(w, http.StatusOK, contract.Me{UID: auth.UID(c), Role: role, ScoutIDs: links})
 }
 
 func health(w http.ResponseWriter, r *http.Request) {

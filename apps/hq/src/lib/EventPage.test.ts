@@ -259,6 +259,30 @@ describe("EventPage", () => {
     ]);
   });
 
+  test("a Parent's change names the Parent", async () => {
+    const parentGoing: RSVPEntry = {
+      answer: "going",
+      at: leaderAt,
+      by: "u-pat",
+      attendanceId: null,
+      byParent: true,
+    };
+    setup({
+      rsvps: [doc("s-avery", [kioskGoing, parentGoing])],
+      api: {
+        parents: async () => ({
+          parents: [{ uid: "u-pat", name: "pat.fictional@example.com" }],
+        }),
+      },
+    });
+
+    expect(
+      await within(scoutRow("Avery Fictional")).findByText(
+        "Parent · pat.fictional@example.com · Mon 11/9 8:05 PM",
+      ),
+    ).toBeInTheDocument();
+  });
+
   test("a clear shows as cleared", () => {
     setup({ rsvps: [doc("s-avery", [kioskGoing, leaderCleared])] });
     expect(scoutRow("Avery Fictional")).toHaveTextContent(

@@ -20,10 +20,20 @@ const leaderScreens = createRawSnippet(() => ({
   render: () => "<p>Leader screens</p>",
 }));
 
+const parentScreen = createRawSnippet(() => ({
+  render: () => "<p>Parent screen</p>",
+}));
+
 const signedIn: SignedInUser = { uid: "u-1" };
 
 function renderGate(session: Session, api: Api, onKiosk = vi.fn()) {
-  return render(RoleGate, { session, api, onKiosk, children: leaderScreens });
+  return render(RoleGate, {
+    session,
+    api,
+    onKiosk,
+    children: leaderScreens,
+    parent: parentScreen,
+  });
 }
 
 describe("RoleGate", () => {
@@ -71,7 +81,7 @@ describe("RoleGate", () => {
     const session = fakeSession(null);
     renderGate(
       session,
-      fakeApi(async () => ({ uid: "u-1", role: "parent" })),
+      fakeApi(async () => ({ uid: "u-1", role: "parent", scoutIds: [] })),
     );
 
     await userEvent.type(
@@ -100,7 +110,7 @@ describe("RoleGate", () => {
     );
     renderGate(
       session,
-      fakeApi(async () => ({ uid: "u-1", role: "parent" })),
+      fakeApi(async () => ({ uid: "u-1", role: "parent", scoutIds: [] })),
     );
 
     await userEvent.type(screen.getByLabelText("Email"), "jordan@example");
@@ -128,6 +138,7 @@ describe("RoleGate", () => {
     const me = vi.fn(async (): Promise<Me> => ({
       uid: "u-jordan",
       role: "parent",
+      scoutIds: [],
     }));
     renderGate(session, fakeApi(me));
 
@@ -153,7 +164,7 @@ describe("RoleGate", () => {
     );
     renderGate(
       session,
-      fakeApi(async () => ({ uid: "u-jordan", role: "parent" })),
+      fakeApi(async () => ({ uid: "u-jordan", role: "parent", scoutIds: [] })),
     );
 
     expect(session.completeSignInLink).not.toHaveBeenCalled();
@@ -187,7 +198,7 @@ describe("RoleGate", () => {
     );
     renderGate(
       session,
-      fakeApi(async () => ({ uid: "u-1", role: "parent" })),
+      fakeApi(async () => ({ uid: "u-1", role: "parent", scoutIds: [] })),
     );
 
     expect(
@@ -207,7 +218,7 @@ describe("RoleGate", () => {
     const session = fakeSession(signedIn);
     renderGate(
       session,
-      fakeApi(async () => ({ uid: "u-1", role: "parent" })),
+      fakeApi(async () => ({ uid: "u-1", role: "parent", scoutIds: [] })),
     );
 
     expect(
@@ -226,13 +237,24 @@ describe("RoleGate", () => {
     test(`a${role === "admin" ? "n" : ""} ${role} gets the Leader screens`, async () => {
       renderGate(
         fakeSession(signedIn),
-        fakeApi(async () => ({ uid: "u-1", role })),
+        fakeApi(async () => ({ uid: "u-1", role, scoutIds: [] })),
       );
 
       expect(await screen.findByText("Leader screens")).toBeInTheDocument();
       expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
     });
   }
+
+  test("a Parent linked to Scouts gets the Parent screen", async () => {
+    renderGate(
+      fakeSession(signedIn),
+      fakeApi(async () => ({ uid: "u-1", role: "parent", scoutIds: ["s1"] })),
+    );
+
+    expect(await screen.findByText("Parent screen")).toBeInTheDocument();
+    expect(screen.queryByText(/Ask the Admin/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Leader screens")).not.toBeInTheDocument();
+  });
 
   test("a session the API refuses (signed out by the Admin's link) goes back to sign-in", async () => {
     const session = fakeSession(signedIn);

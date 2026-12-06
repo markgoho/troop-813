@@ -43,10 +43,15 @@ export interface Live {
   currentKioskSession(meetingId: string): Readable<LiveDoc<KioskSession>>;
   /** The whole Roster, active and inactive, unordered. */
   scouts(): Readable<LiveDocs<Scout>>;
+  /** One Scout doc: how a Parent reads each of their own Scouts (rules allow no list). */
+  scout(id: string): Readable<LiveDoc<Scout>>;
   /** Every Event, past and upcoming, cancelled or not, unordered. */
   events(): Readable<LiveDocs<Event>>;
   /** Every RSVP doc (a few hundred at troop scale); screens filter by eventId. */
   rsvps(): Readable<LiveDocs<RSVP>>;
-  /** One Scout's RSVP docs: the only RSVPs the Kiosk may read, and only for a Scout checked in. */
+  /**
+   * One Scout's RSVP docs: the only RSVPs the Kiosk may read (a Scout checked
+   * in) and a Parent may read (one of their own Scouts).
+   */
   scoutRsvps(scoutId: string): Readable<LiveDocs<RSVP>>;
 }

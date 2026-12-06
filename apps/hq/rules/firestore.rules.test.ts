@@ -15,6 +15,7 @@ import {
   getDocs,
   query,
   setDoc,
+  Timestamp,
   where,
 } from "firebase/firestore";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -65,6 +66,14 @@ beforeAll(async () => {
       });
     }
     await setDoc(doc(db, "scouts/s1"), { firstName: "Avery", lastName: "Q" });
+    await setDoc(doc(db, "scouts/s2"), { firstName: "Rowan", lastName: "Q" });
+    // u-pat is a Parent of s1 (ADR 0007); u-parent above is Waiting.
+    await setDoc(doc(db, "users/u-pat"), {
+      email: "pat@example.com",
+      displayName: "",
+      role: "parent",
+      scoutIds: ["s1"],
+    });
     // s1 is checked in tonight; s2 is not.
     await setDoc(doc(db, "meetings/2026-11-09"), {
       startedBy: "u-admin",
@@ -254,10 +263,10 @@ describe("Leaders read Kiosk sessions", () => {
   }
 });
 
-describe("Parents and anonymous users read nothing else", () => {
+describe("Waiting and anonymous users read nothing else", () => {
   const identities = {
     anonymous: () => env.unauthenticatedContext(),
-    parent: () => env.authenticatedContext("u-parent"),
+    waiting: () => env.authenticatedContext("u-parent"),
     // Signed in, but no users doc yet (Go creates it on the first API call).
     "first sign-in": () => env.authenticatedContext("u-new"),
   };
@@ -315,4 +324,121 @@ describe("writes are denied for every identity", () => {
       );
     });
   }
+});
+
+/** An email-link sign-in's token (a verified password-provider token), signed in at authTime. */
+function emailLink(uid: string, authTime = Math.floor(Date.now() / 1000)) {
+  return env.authenticatedContext(uid, {
+    email_verified: true,
+    auth_time: authTime,
+    firebase: { sign_in_provider: "password", identities: {} },
+  });
+}
+
+describe("a Parent reads their own Scouts' RSVPs and every Event", () => {
+  test("their Scout's doc and RSVPs, and Events", async () => {
+    const db = emailLink("u-pat").firestore();
+    await expectAllowed(getDoc(doc(db, "scouts/s1")));
+    await expectAllowed(getDoc(doc(db, "rsvps/e1_s1")));
+    await expectAllowed(
+      getDocs(query(collection(db, "rsvps"), where("scoutId", "==", "s1"))),
+    );
+    await expectAllowed(getDoc(doc(db, "events/e1")));
+    await expectAllowed(getDocs(collection(db, "events")));
+  });
+
+  test("not other Scouts, Meetings, Attendance or other users", async () => {
+    const db = emailLink("u-pat").firestore();
+    await expectDenied(getDoc(doc(db, "scouts/s2")));
+    await expectDenied(getDocs(collection(db, "scouts")));
+    await expectDenied(getDoc(doc(db, "rsvps/e1_s2")));
+    await expectDenied(
+      getDocs(query(collection(db, "rsvps"), where("scoutId", "==", "s2"))),
+    );
+    await expectDenied(getDocs(collection(db, "rsvps")));
+    await expectDenied(getDoc(doc(db, "meetings/2026-11-09")));
+    await expectDenied(getDoc(doc(db, "meetings/2026-11-09/attendance/a1")));
+    await expectDenied(getDoc(doc(db, "kioskSessions/session-1")));
+    await expectDenied(getDoc(doc(db, "users/u-leader")));
+  });
+
+  test("an unverified password sign-in reads nothing", async () => {
+    const db = env
+      .authenticatedContext("u-pat", {
+        email_verified: false,
+        auth_time: Math.floor(Date.now() / 1000),
+        firebase: { sign_in_provider: "password", identities: {} },
+      })
+      .firestore();
+    await expectDenied(getDoc(doc(db, "scouts/s1")));
+    await expectDenied(getDocs(collection(db, "events")));
+  });
+
+  test("a Google sign-in (no email_verified claim needed) works too", async () => {
+    const db = env
+      .authenticatedContext("u-pat", {
+        firebase: { sign_in_provider: "google.com", identities: {} },
+      })
+      .firestore();
+    await expectAllowed(getDoc(doc(db, "scouts/s1")));
+  });
+});
+
+describe("sign-outs and unlinking apply to the next read", () => {
+  test("a token from before tokensValidAfter is refused; a newer one isn't", async () => {
+    const validAfter = 1_800_000_000;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "users/u-fresh"), {
+        role: "parent",
+        scoutIds: ["s1"],
+        tokensValidAfter: Timestamp.fromMillis(validAfter * 1000),
+      });
+      await setDoc(doc(db, "users/u-promoted"), {
+        role: "leader",
+        tokensValidAfter: Timestamp.fromMillis(validAfter * 1000),
+      });
+    });
+    for (const uid of ["u-fresh", "u-promoted"]) {
+      await expectDenied(
+        getDoc(doc(emailLink(uid, validAfter - 1).firestore(), "scouts/s1")),
+      );
+      await expectAllowed(
+        getDoc(doc(emailLink(uid, validAfter).firestore(), "scouts/s1")),
+      );
+    }
+  });
+
+  test("unlinking a Parent's last Scout takes their reads away", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users/u-gone"), {
+        role: "parent",
+        scoutIds: ["s1"],
+      });
+    });
+    const db = emailLink("u-gone").firestore();
+    await expectAllowed(getDoc(doc(db, "scouts/s1")));
+
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users/u-gone"), {
+        role: "parent",
+        scoutIds: [],
+      });
+    });
+    await expectDenied(getDoc(doc(db, "scouts/s1")));
+    await expectDenied(getDoc(doc(db, "rsvps/e1_s1")));
+    await expectDenied(getDocs(collection(db, "events")));
+  });
+});
+
+describe("a Leader is held to the same sign-in checks", () => {
+  test("an unverified password sign-in reads nothing", async () => {
+    const db = env
+      .authenticatedContext("u-leader", {
+        email_verified: false,
+        firebase: { sign_in_provider: "password", identities: {} },
+      })
+      .firestore();
+    await expectDenied(getDocs(collection(db, "scouts")));
+  });
 });

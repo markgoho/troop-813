@@ -34,6 +34,8 @@ export function fakeApi(overrides: Partial<Api> = {}): Api {
     createPastMeeting: unexpected("createPastMeeting"),
     deleteMeeting: unexpected("deleteMeeting"),
     leaders: unexpected("leaders"),
+    parents: unexpected("parents"),
+    parentSetRsvp: unexpected("parentSetRsvp"),
     kioskNotFound: unexpected("kioskNotFound"),
     kioskSetRsvp: unexpected("kioskSetRsvp"),
     rsvpRollbackPreview: unexpected("rsvpRollbackPreview"),

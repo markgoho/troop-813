@@ -182,6 +182,7 @@ export function firebaseLive(): Live {
     events: () => liveCollection<Event>("events"),
     rsvps: () => liveCollection<RSVP>("rsvps"),
     scoutRsvps: (scoutId) => liveWhere<RSVP>("rsvps", "scoutId", scoutId),
+    scout: (id) => liveDoc<Scout>(`scouts/${id}`),
   };
 }
 

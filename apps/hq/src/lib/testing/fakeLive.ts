@@ -71,6 +71,13 @@ export function fakeLive(): FakeLive {
     meetings: () => meetingsStore,
     meeting: meetingStore,
     scouts: () => scoutsStore,
+    // One doc out of scoutsStore, like the real doc listener.
+    scout: (id) =>
+      derived(scoutsStore, ($s): LiveDoc<Scout> =>
+        $s.state === "ready"
+          ? { state: "ready", doc: $s.docs.find((d) => d.id === id) ?? null }
+          : $s,
+      ),
     events: () => eventsStore,
     rsvps: () => rsvpsStore,
     // The same docs, filtered, like the real query.

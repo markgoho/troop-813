@@ -78,9 +78,12 @@ type User struct {
 }
 
 // Me is the body of GET /api/me: who the caller is, so HQ can route them.
+// ScoutIDs (never null) are a parent's linked Scouts: none is Waiting, any
+// is a Parent, who gets the Parent screen (ADR 0007). Leaders get [].
 type Me struct {
-	UID  string `json:"uid"`
-	Role Role   `json:"role"`
+	UID      string   `json:"uid"`
+	Role     Role     `json:"role"`
+	ScoutIDs []string `json:"scoutIds"`
 }
 
 // Event is the Firestore doc events/{id}: a non-Meeting troop activity
@@ -130,13 +133,17 @@ const (
 )
 
 // RSVPEntry is one change to an RSVP (ADR 0004). AttendanceID is the Kiosk
-// check-in the answer was given in, or null for a Leader's change. A null
-// Answer is a clear: the Kiosk asks the Scout again.
+// check-in the answer was given in, or null for a Leader's or a Parent's
+// change. A null Answer is a clear: the Kiosk asks the Scout again.
 type RSVPEntry struct {
 	Answer       *RSVPAnswer `json:"answer" firestore:"answer" tstype:"RSVPAnswer | null,required"`
 	At           time.Time   `json:"at" firestore:"at"`
-	By           string      `json:"by" firestore:"by"` // a Leader's uid or a kioskSessionId
+	By           string      `json:"by" firestore:"by"` // a Leader's or Parent's uid, or a kioskSessionId
 	AttendanceID *string     `json:"attendanceId" firestore:"attendanceId" tstype:"string | null,required"`
+	// ByParent marks a Parent's change (ADR 0007); By is then their uid. The
+	// Event page names them through GET /api/parents. No name is stored here:
+	// the Kiosk and the Scout's other Parents read this doc.
+	ByParent bool `json:"byParent,omitempty" firestore:"byParent,omitempty"`
 	// Stay is set only with a going answer on an Event that asks for it.
 	Stay *RSVPStay `json:"stay,omitempty" firestore:"stay,omitempty" tstype:"RSVPStay"`
 }
@@ -159,6 +166,28 @@ type RSVP struct {
 type SetRSVP struct {
 	Answer *RSVPAnswer `json:"answer" tstype:"RSVPAnswer | null,required"`
 	Stay   *RSVPStay   `json:"stay,omitempty" tstype:"RSVPStay"`
+}
+
+// ParentSetRSVPRequest is the body of PUT /api/parent/rsvps (Parent only):
+// a Parent's Going / Not going (no clearing) for one of their linked Scouts,
+// with a Stay on an Event that asks for one.
+type ParentSetRSVPRequest struct {
+	EventID string     `json:"eventId"`
+	ScoutID string     `json:"scoutId"`
+	Answer  RSVPAnswer `json:"answer"`
+	Stay    *RSVPStay  `json:"stay,omitempty" tstype:"RSVPStay"`
+}
+
+// ParentSummary names a role parent user for the Event page's History:
+// DisplayName, or the email when they have none.
+type ParentSummary struct {
+	UID  string `json:"uid"`
+	Name string `json:"name"`
+}
+
+// ParentList is the body of GET /api/parents (any Leader).
+type ParentList struct {
+	Parents []ParentSummary `json:"parents"`
 }
 
 // UserSummary is one row of the Access tab. ScoutIDs is never null.

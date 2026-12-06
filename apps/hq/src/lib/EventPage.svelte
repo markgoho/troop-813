@@ -150,8 +150,23 @@
     }
   }
 
+  // Parents by uid, for "Parent · name" (ADR 0007). Loaded once; until then
+  // (or if it fails) a Parent's change just says "Parent".
+  let parentNames = $state(new Map<string, string>());
+  $effect(() => {
+    api.parents().then(
+      (l) => (parentNames = new Map(l.parents.map((p) => [p.uid, p.name]))),
+      () => {},
+    );
+  });
+
   function who(e: RSVPEntry): string {
-    return `${e.attendanceId === null ? "Leader" : "Kiosk"} · ${moment(e.at.toDate())}`;
+    const at = moment(e.at.toDate());
+    if (e.byParent) {
+      const name = parentNames.get(e.by);
+      return name ? `Parent · ${name} · ${at}` : `Parent · ${at}`;
+    }
+    return `${e.attendanceId === null ? "Leader" : "Kiosk"} · ${at}`;
   }
 
   async function act(f: () => Promise<void>, failed: string, done = "") {

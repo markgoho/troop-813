@@ -54,13 +54,15 @@ func DocID(eventID, scoutID string) string { return eventID + "_" + scoutID }
 
 // Change is one answer to record. A nil Answer clears the RSVP so the Kiosk
 // asks again. Stay goes only with going, on an Event that asks (CheckStay).
-// AttendanceID is the Kiosk check-in it was given in; nil for a Leader.
+// AttendanceID is the Kiosk check-in it was given in; nil for a Leader or a
+// Parent. ByParent marks a Parent's change (By is then their uid).
 type Change struct {
 	Answer       *contract.RSVPAnswer
 	Stay         *contract.RSVPStay
 	At           time.Time
-	By           string // a Leader's uid or a kioskSessionId
+	By           string // a Leader's or Parent's uid, or a kioskSessionId
 	AttendanceID *string
+	ByParent     bool
 }
 
 // Doc is one RSVP doc loaded in a transaction. A Doc that doesn't exist yet
@@ -250,6 +252,56 @@ func SetAtKiosk(ctx context.Context, fs *firestore.Client, k Kiosk, eventID, sco
 	})
 }
 
+// ErrScoutInactive means a Parent answered for a deactivated (or deleted) Scout.
+var ErrScoutInactive = errors.New("rsvp: Scout is not on the active Roster")
+
+// SetByParent records a Parent's answer (going or notGoing; never a clear)
+// and Stay for scoutID on eventID (ADR 0007). The caller has checked the
+// link. The Scout must be active, and the Event must exist, not be
+// cancelled, and start after today in America/New_York: the Kiosk's rule.
+// The entry is by uid with byParent and no attendanceId, so Undo check-in
+// never touches it.
+func SetByParent(ctx context.Context, fs *firestore.Client, uid, eventID, scoutID string, answer contract.RSVPAnswer, stay *contract.RSVPStay) error {
+	now := clock.Now(ctx)
+	today := clock.LocalDate(now)
+	return fs.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		ssnap, err := tx.Get(fs.Collection("scouts").Doc(scoutID))
+		if status.Code(err) == codes.NotFound {
+			return ErrScoutInactive
+		} else if err != nil {
+			return fmt.Errorf("rsvp: read scouts/%s: %w", scoutID, err)
+		}
+		if active, _ := ssnap.DataAt("active"); active != true {
+			return ErrScoutInactive
+		}
+		esnap, err := tx.Get(fs.Collection(events).Doc(eventID))
+		if status.Code(err) == codes.NotFound {
+			return ErrEventNotFound
+		} else if err != nil {
+			return fmt.Errorf("rsvp: read events/%s: %w", eventID, err)
+		}
+		var e contract.Event
+		if err := esnap.DataTo(&e); err != nil {
+			return fmt.Errorf("rsvp: decode events/%s: %w", eventID, err)
+		}
+		if e.Cancelled || e.StartDate <= today {
+			return ErrEventClosed
+		}
+		c := Change{Answer: &answer, Stay: stay, At: now, By: uid, ByParent: true}
+		if err := CheckStay(e, c); err != nil {
+			return err
+		}
+		d, err := Get(tx, fs, eventID, scoutID)
+		if err != nil {
+			return err
+		}
+		if _, err := d.Record(c); err != nil {
+			return err
+		}
+		return d.Save(tx)
+	})
+}
+
 // Answer is the current answer, nil when there is none.
 func (d *Doc) Answer() *contract.RSVPAnswer { return d.data.Answer }
 
@@ -286,6 +338,7 @@ func (d *Doc) Record(c Change) (bool, error) {
 		At:           c.At,
 		By:           c.By,
 		AttendanceID: c.AttendanceID,
+		ByParent:     c.ByParent,
 	}))
 	return true, nil
 }

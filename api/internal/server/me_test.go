@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -37,7 +38,7 @@ func TestFirstSignInCreatesAParentUser(t *testing.T) {
 
 	status, me, _ := getMe(t, env, token)
 
-	if status != http.StatusOK || me != (contract.Me{UID: "u-riley", Role: contract.RoleParent}) {
+	if status != http.StatusOK || !reflect.DeepEqual(me, contract.Me{UID: "u-riley", Role: contract.RoleParent, ScoutIDs: []string{}}) {
 		t.Fatalf("GET /api/me = %d %+v, want 200 {u-riley parent}", status, me)
 	}
 	got, ok := env.User(t, "u-riley")
@@ -62,7 +63,7 @@ func TestFirstEmailLinkSignInCreatesAParentWithNoName(t *testing.T) {
 
 	status, me, _ := getMe(t, env, token)
 
-	if status != http.StatusOK || me != (contract.Me{UID: uid, Role: contract.RoleParent}) {
+	if status != http.StatusOK || !reflect.DeepEqual(me, contract.Me{UID: uid, Role: contract.RoleParent, ScoutIDs: []string{}}) {
 		t.Fatalf("GET /api/me = %d %+v, want 200 {%s parent}", status, me, uid)
 	}
 	got, ok := env.User(t, uid)
@@ -120,15 +121,15 @@ func TestTokensResolveToTheirCaller(t *testing.T) {
 		token string
 		want  contract.Me
 	}{
-		{"leader", env.RoleToken(t, "u-leader", contract.RoleLeader), contract.Me{UID: "u-leader", Role: contract.RoleLeader}},
-		{"admin", env.RoleToken(t, "u-admin", contract.RoleAdmin), contract.Me{UID: "u-admin", Role: contract.RoleAdmin}},
-		{"parent", env.RoleToken(t, "u-parent", contract.RoleParent), contract.Me{UID: "u-parent", Role: contract.RoleParent}},
+		{"leader", env.RoleToken(t, "u-leader", contract.RoleLeader), contract.Me{UID: "u-leader", Role: contract.RoleLeader, ScoutIDs: []string{}}},
+		{"admin", env.RoleToken(t, "u-admin", contract.RoleAdmin), contract.Me{UID: "u-admin", Role: contract.RoleAdmin, ScoutIDs: []string{}}},
+		{"parent", env.RoleToken(t, "u-parent", contract.RoleParent), contract.Me{UID: "u-parent", Role: contract.RoleParent, ScoutIDs: []string{}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			status, me, _ := getMe(t, env, c.token)
-			if status != http.StatusOK || me != c.want {
+			if status != http.StatusOK || !reflect.DeepEqual(me, c.want) {
 				t.Fatalf("GET /api/me = %d %+v, want 200 %+v", status, me, c.want)
 			}
 		})

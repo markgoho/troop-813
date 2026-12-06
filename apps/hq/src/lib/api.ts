@@ -15,6 +15,8 @@ import type {
   KioskNotFoundRequest,
   KioskSetRSVPRequest,
   Me,
+  ParentList,
+  ParentSetRSVPRequest,
   PastMeetingCreated,
   PastMeetingRequest,
   RSVPAnswer,
@@ -97,6 +99,13 @@ export interface Api {
   deleteMeeting(meetingId: string): Promise<void>;
   /** Leader only: every Leader and the Admin by uid and name (no emails). */
   leaders(): Promise<LeaderList>;
+  /** Leader only: every role parent user by uid and name (email when nameless), for RSVP History. */
+  parents(): Promise<ParentList>;
+  /**
+   * Parent only: Going / Not going (and Stay) for one of their linked Scouts.
+   * ApiError 403 forbidden (not their Scout), 400 bad_request (Event closed).
+   */
+  parentSetRsvp(req: ParentSetRSVPRequest): Promise<void>;
   /**
    * Kiosk only: the Kiosk couldn't find this Scout. Never named again this
    * Meeting, still able to check in. ApiError 401 session_asleep / session_expired.
@@ -201,6 +210,10 @@ export function httpApi(
         `/api/users/${encodeURIComponent(uid)}/scouts`,
         body,
       );
+    },
+    parents: () => getJSON<ParentList>(fetchFn, token, "/api/parents"),
+    parentSetRsvp: async (req) => {
+      await send(fetchFn, token, "PUT", "/api/parent/rsvps", req);
     },
     createEvent: async (input) => {
       const res = await send(fetchFn, token, "POST", "/api/events", input);

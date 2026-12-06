@@ -363,3 +363,107 @@ describe("EventPage", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("EventPage, an Event that asks for a Stay", () => {
+  const klondike: WithId<Event> = { ...campout, asksStay: true };
+  const goingWith = (stay: RSVPEntry["stay"]): RSVPEntry => ({
+    ...kioskGoing,
+    stay,
+  });
+
+  test("counts Overnight, Saturday and Stay unknown apart", () => {
+    setup({
+      event: klondike,
+      rsvps: [
+        { ...doc("s-avery", [goingWith("overnight")]), stay: "overnight" },
+        { ...doc("s-blake", [goingWith("day")]), stay: "day" },
+        doc("s-casey", [kioskGoing]),
+      ],
+    });
+
+    const counts = screen.getByRole("list", { name: "Counts" });
+    expect(counts).toHaveTextContent("Overnight 1");
+    expect(counts).toHaveTextContent("Saturday 1");
+    expect(counts).toHaveTextContent("Stay unknown 1");
+    expect(counts).toHaveTextContent("Not going 0");
+  });
+
+  test("the switch offers overnight and Saturday; going with no Stay checks neither and says so", () => {
+    setup({
+      event: klondike,
+      rsvps: [
+        { ...doc("s-avery", [goingWith("day")]), stay: "day" },
+        doc("s-casey", [kioskGoing]),
+      ],
+    });
+
+    expect(
+      within(scoutRow("Avery Fictional")).getByRole("radio", {
+        name: "Going Saturday only",
+      }),
+    ).toBeChecked();
+    const casey = within(scoutRow("Casey Fictional"));
+    for (const r of casey.getAllByRole("radio")) expect(r).not.toBeChecked();
+    expect(casey.getByText("Going, Stay unknown")).toBeInTheDocument();
+  });
+
+  test("the switch sends the Stay with going", async () => {
+    const setRsvp = vi.fn(async () => {});
+    setup({ event: klondike, api: { setRsvp } });
+
+    await userEvent.click(
+      within(scoutRow("Casey Fictional")).getByRole("radio", {
+        name: "Going overnight",
+      }),
+    );
+    await userEvent.click(
+      within(scoutRow("Avery Fictional")).getByRole("radio", {
+        name: "Going Saturday only",
+      }),
+    );
+
+    expect(setRsvp.mock.calls).toEqual([
+      ["nov", "s-casey", "going", "overnight"],
+      ["nov", "s-avery", "going", "day"],
+    ]);
+  });
+
+  test("Edit keeps the Stay question on", async () => {
+    const updateEvent = vi.fn(async () => {});
+    setup({ event: klondike, api: { updateEvent } });
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Ask going Scouts: overnight or just the day",
+      }),
+    ).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(updateEvent).toHaveBeenCalledWith(
+      "nov",
+      expect.objectContaining({ asksStay: true }),
+    );
+  });
+
+  test("Edit turns the Stay question on", async () => {
+    const updateEvent = vi.fn(async () => {});
+    setup({ api: { updateEvent } });
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Ask going Scouts: overnight or just the day",
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(updateEvent).toHaveBeenCalledWith("nov", {
+      name: "Fall Campout",
+      startDate: "2026-11-13",
+      endDate: "2026-11-15",
+      location: "Camp Fictional",
+      asksStay: true,
+    });
+  });
+});

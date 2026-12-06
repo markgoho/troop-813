@@ -2,6 +2,8 @@
   // Event page (spec stories 70–74): counts, every active Scout with a
   // Going / Not / — switch (— clears, so the Kiosk asks again), who answered
   // last with full history on tap, and Edit, Cancel / Uncancel, Delete.
+  // An Event that asks for a Stay swaps Going for Night / Sat (or Day), and
+  // counts going Scouts by Stay; going with no Stay checks neither and says so.
   // Status first: counts, then the list, then the actions below it.
   // Reads are live (onSnapshot); every change goes through the API.
   import { tick } from "svelte";
@@ -13,10 +15,12 @@
     EventInput,
     RSVPAnswer,
     RSVPEntry,
+    RSVPStay,
     Scout,
   } from "./contract.gen";
   import { dateRange, moment } from "./dates";
   import { activeScouts, docsOf, tally } from "./events";
+  import { stayDayLabel } from "./kiosk-flow";
   import type { Live, WithId } from "./live";
   import { fullName } from "./scouts";
 
@@ -39,8 +43,12 @@
   // svelte-ignore state_referenced_locally
   const rsvps = live.rsvps();
 
+  interface Pick {
+    answer: RSVPAnswer | null;
+    stay?: RSVPStay;
+  }
   // Answers the Leader just picked, shown until the next RSVP snapshot.
-  let pending = $state<Record<string, RSVPAnswer | null>>({});
+  let pending = $state<Record<string, Pick>>({});
   $effect(() => {
     void $rsvps;
     pending = {};
@@ -61,28 +69,81 @@
   // Spoken, not shown: what a Cancel / Uncancel or an RSVP change did.
   let announcement = $state("");
 
-  const choices: { value: RSVPAnswer | null; text: string; label: string }[] = [
-    { value: "going", text: "Going", label: "Going" },
-    { value: "notGoing", text: "Not", label: "Not going" },
-    { value: null, text: "—", label: "No answer" },
-  ];
-  const answerText: Record<RSVPAnswer, string> = {
-    going: "Going",
-    notGoing: "Not going",
-  };
+  const asksStay = $derived(event?.asksStay === true);
+  // "Saturday" on a Fri–Sun Event, else "Day".
+  const dayWord = $derived(
+    event && stayDayLabel(event.startDate, event.endDate) === "Just Saturday"
+      ? "Saturday"
+      : "Day",
+  );
 
-  function shown(scoutId: string): RSVPAnswer | null {
-    return scoutId in pending
-      ? (pending[scoutId] ?? null)
-      : (byScout.get(scoutId)?.answer ?? null);
+  interface Choice extends Pick {
+    text: string;
+    label: string;
+    cls: string;
+  }
+  const choices: Choice[] = $derived([
+    ...(asksStay
+      ? [
+          {
+            answer: "going",
+            stay: "overnight",
+            text: "Night",
+            label: "Going overnight",
+            cls: "c-going",
+          } as const,
+          {
+            answer: "going",
+            stay: "day",
+            text: dayWord === "Saturday" ? "Sat" : "Day",
+            label:
+              dayWord === "Saturday"
+                ? "Going Saturday only"
+                : "Going for the day",
+            cls: "c-going",
+          } as const,
+        ]
+      : [
+          {
+            answer: "going",
+            text: "Going",
+            label: "Going",
+            cls: "c-going",
+          } as const,
+        ]),
+    { answer: "notGoing", text: "Not", label: "Not going", cls: "c-notGoing" },
+    { answer: null, text: "—", label: "No answer", cls: "c-clear" },
+  ]);
+
+  function pickText(p: Pick): string {
+    if (p.answer === null) return "No answer";
+    if (p.answer === "notGoing") return "Not going";
+    if (asksStay && p.stay === "overnight") return "Going overnight";
+    if (asksStay && p.stay === "day")
+      return `Going, ${dayWord.toLowerCase()} only`;
+    return "Going";
   }
 
-  async function choose(s: WithId<Scout>, answer: RSVPAnswer | null) {
+  function shown(scoutId: string): Pick {
+    if (scoutId in pending) return pending[scoutId] ?? { answer: null };
+    const r = byScout.get(scoutId);
+    return { answer: r?.answer ?? null, stay: r?.stay };
+  }
+
+  // Off an Event that asks, the Stay doesn't pick the radio.
+  const matches = (p: Pick, c: Choice) =>
+    p.answer === c.answer && (!asksStay || p.stay === c.stay);
+
+  async function choose(s: WithId<Scout>, c: Choice) {
     error = null;
-    pending[s.id] = answer;
+    const pick: Pick = c.stay
+      ? { answer: c.answer, stay: c.stay }
+      : { answer: c.answer };
+    pending[s.id] = pick;
     try {
-      await api.setRsvp(eventId, s.id, answer);
-      announcement = `${fullName(s)}: ${answer === null ? "No answer" : answerText[answer]}`;
+      if (pick.stay) await api.setRsvp(eventId, s.id, pick.answer, pick.stay);
+      else await api.setRsvp(eventId, s.id, pick.answer);
+      announcement = `${fullName(s)}: ${pickText(pick)}`;
     } catch {
       delete pending[s.id];
       error = `Couldn't save ${s.firstName}'s RSVP. Try again.`;
@@ -175,6 +236,7 @@
           startDate: event.startDate,
           endDate: event.endDate,
           location: event.location ?? "",
+          asksStay: event.asksStay ?? false,
         }}
         submitLabel="Save"
         onSave={save}
@@ -184,8 +246,14 @@
 
     {#if error}<p role="alert">{error}</p>{/if}
 
-    <ul aria-label="Counts" class="counts stats">
-      <li>Going <span class="big">{counts.going}</span></li>
+    <ul aria-label="Counts" class="counts stats" class:stays={asksStay}>
+      {#if asksStay}
+        <li>Overnight <span class="big">{counts.overnight}</span></li>
+        <li>{dayWord} <span class="big">{counts.day}</span></li>
+        <li>Stay unknown <span class="big">{counts.stayUnknown}</span></li>
+      {:else}
+        <li>Going <span class="big">{counts.going}</span></li>
+      {/if}
       <li>Not going <span class="big">{counts.notGoing}</span></li>
       <li>No answer <span class="big">{counts.noAnswer}</span></li>
     </ul>
@@ -198,18 +266,21 @@
           <span class="name"><ScoutLink scout={s} /></span>
           <div role="radiogroup" aria-label={fullName(s)}>
             {#each choices as c (c.label)}
-              <label class="c-{c.value ?? 'clear'}">
+              <label class={c.cls}>
                 <input
                   type="radio"
                   name="rsvp-{s.id}"
                   aria-label={c.label}
-                  checked={shown(s.id) === c.value}
-                  onchange={() => void choose(s, c.value)}
+                  checked={matches(shown(s.id), c)}
+                  onchange={() => void choose(s, c)}
                 />
                 {c.text}
               </label>
             {/each}
           </div>
+          {#if asksStay && shown(s.id).answer === "going" && !shown(s.id).stay}
+            <span class="unknown">Going, Stay unknown</span>
+          {/if}
           {#if doc && last}
             <details>
               <summary>
@@ -218,9 +289,7 @@
               <ol aria-label="History">
                 {#each doc.history as e, i (i)}
                   <li>
-                    {e.answer === null ? "Cleared" : answerText[e.answer]}, {who(
-                      e,
-                    )}
+                    {e.answer === null ? "Cleared" : pickText(e)}, {who(e)}
                   </li>
                 {/each}
               </ol>
@@ -309,6 +378,24 @@
   }
   .counts li:nth-child(3) .big {
     color: var(--muted);
+  }
+  /* With Stays: Overnight, Day, Stay unknown, Not going, No answer. */
+  .counts.stays li:nth-child(-n + 2) .big {
+    color: var(--ok);
+  }
+  .counts.stays li:nth-child(3) .big {
+    color: var(--warn);
+  }
+  .counts.stays li:nth-child(4) .big {
+    color: var(--bad);
+  }
+  .counts.stays li:nth-child(5) .big {
+    color: var(--muted);
+  }
+  .unknown {
+    color: var(--warn);
+    font-size: 0.875rem;
+    font-weight: 700;
   }
   [role="radiogroup"] label.c-going:has(input:checked) {
     background: var(--ok);

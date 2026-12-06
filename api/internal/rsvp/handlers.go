@@ -23,7 +23,8 @@ type Handlers struct {
 func validID(id string) bool { return id != "" && !strings.Contains(id, "/") }
 
 // KioskSet is PUT /api/kiosk/rsvps (Kiosk only): 204; 400 bad_request for a
-// bad body, an answer other than going/notGoing, or an Event that is
+// bad body, an answer other than going/notGoing, a Stay not allowed
+// (rsvp.CheckStay), or an Event that is
 // cancelled or has begun; 403 forbidden for a Scout this session didn't
 // check in; 404 not_found for an unknown Event or Meeting.
 func (h Handlers) KioskSet(w http.ResponseWriter, r *http.Request) {
@@ -38,9 +39,9 @@ func (h Handlers) KioskSet(w http.ResponseWriter, r *http.Request) {
 		router.WriteError(w, http.StatusBadRequest, contract.ErrorCodeBadRequest)
 		return
 	}
-	err := SetAtKiosk(ctx, h.FS, Kiosk{SessionID: k.SessionID, MeetingID: k.MeetingID}, req.EventID, req.ScoutID, req.Answer)
+	err := SetAtKiosk(ctx, h.FS, Kiosk{SessionID: k.SessionID, MeetingID: k.MeetingID}, req.EventID, req.ScoutID, req.Answer, req.Stay)
 	switch {
-	case errors.Is(err, ErrInvalidAnswer), errors.Is(err, ErrEventClosed):
+	case errors.Is(err, ErrInvalidAnswer), errors.Is(err, ErrInvalidStay), errors.Is(err, ErrEventClosed):
 		router.WriteError(w, http.StatusBadRequest, contract.ErrorCodeBadRequest)
 	case errors.Is(err, ErrNotCheckedIn):
 		router.WriteError(w, http.StatusForbidden, contract.ErrorCodeForbidden)
@@ -51,7 +52,15 @@ func (h Handlers) KioskSet(w http.ResponseWriter, r *http.Request) {
 	default:
 		router.Logger(h.Logger).InfoContext(ctx, "rsvp recorded",
 			"meetingId", k.MeetingID, "eventId", req.EventID, "scoutId", req.ScoutID,
-			"answer", req.Answer, "kioskSessionId", k.SessionID)
+			"answer", req.Answer, "stay", stayLog(req.Stay), "kioskSessionId", k.SessionID)
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// stayLog is the Stay for a log line: its value, or "" when none.
+func stayLog(s *contract.RSVPStay) string {
+	if s == nil {
+		return ""
+	}
+	return string(*s)
 }

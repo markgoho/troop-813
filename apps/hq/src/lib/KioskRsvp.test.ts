@@ -572,3 +572,119 @@ describe("Kiosk RSVP tap guard", () => {
     }
   });
 });
+
+describe("Kiosk Stay question (an Event that asks overnight or just the day)", () => {
+  // Fri–Sun, so the day is Saturday.
+  const klondike = ev("klon", "Winter Klondike", "2026-11-20", "2026-11-22", {
+    asksStay: true,
+  });
+
+  test("Going asks the Stay before saving; both go in one save", async () => {
+    const { kioskSetRsvp } = setup({}, [klondike]);
+    await checkInRowan();
+    await screen.findByRole("heading", { name: "Winter Klondike" });
+
+    await click("Going");
+
+    expect(kioskSetRsvp).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Rowan, camping overnight or just Saturday?"),
+    ).toBeInTheDocument();
+    await click("Just Saturday");
+    expect(kioskSetRsvp).toHaveBeenCalledExactlyOnceWith({
+      eventId: "klon",
+      scoutId: "s2",
+      answer: "going",
+      stay: "day",
+    });
+    expect(await screen.findByText("Going · Saturday")).toBeInTheDocument();
+  });
+
+  test("Back from the Stay question returns to Going / Not going, saving nothing", async () => {
+    const { kioskSetRsvp } = setup({}, [klondike]);
+    await checkInRowan();
+    await screen.findByRole("heading", { name: "Winter Klondike" });
+
+    await click("Going");
+    await click("Back");
+
+    expect(screen.getByText("Rowan, are you going?")).toBeInTheDocument();
+    await click("Not going");
+    expect(kioskSetRsvp).toHaveBeenCalledExactlyOnceWith({
+      eventId: "klon",
+      scoutId: "s2",
+      answer: "notGoing",
+    });
+  });
+
+  test("a Scout already going is asked only the Stay", async () => {
+    const { kioskSetRsvp } = setup(
+      {},
+      [klondike],
+      [saved("klon", "s2", "going")],
+    );
+    await checkInRowan();
+    await screen.findByRole("heading", { name: "Winter Klondike" });
+
+    expect(
+      screen.getByText(
+        "Rowan, you're going! Camping overnight or just Saturday?",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Not going" })).toBeNull();
+    await click("Overnight");
+    expect(kioskSetRsvp).toHaveBeenCalledExactlyOnceWith({
+      eventId: "klon",
+      scoutId: "s2",
+      answer: "going",
+      stay: "overnight",
+    });
+    expect(await screen.findByText("Going · Overnight")).toBeInTheDocument();
+  });
+
+  test("the Stay follow-up can be put off like any card", async () => {
+    const { kioskSetRsvp } = setup(
+      {},
+      [klondike],
+      [saved("klon", "s2", "going")],
+    );
+    await checkInRowan();
+    await screen.findByRole("heading", { name: "Winter Klondike" });
+
+    await click("Ask me next week");
+
+    expect(kioskSetRsvp).not.toHaveBeenCalled();
+    expect(await screen.findByText("Going")).toBeInTheDocument();
+  });
+});
+
+describe("Kiosk Stay tap guard", () => {
+  test("a double tap on Going doesn't also pick a Stay", async () => {
+    const { kioskSetRsvp } = setup({}, [
+      ev("klon", "Winter Klondike", "2026-11-20", "2026-11-22", {
+        asksStay: true,
+      }),
+    ]);
+    await checkInRowan();
+    await screen.findByRole("heading", { name: "Winter Klondike" });
+    settle.ms = 400;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      screen.getByRole("button", { name: "Going" }).click();
+      await vi.advanceTimersByTimeAsync(0);
+      await tick();
+      // The second tap lands on Overnight, where Going was.
+      screen.getByRole("button", { name: "Overnight" }).click();
+      await tick();
+      expect(kioskSetRsvp).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(400);
+      screen.getByRole("button", { name: "Overnight" }).click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(kioskSetRsvp).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      settle.ms = 0;
+    }
+  });
+});

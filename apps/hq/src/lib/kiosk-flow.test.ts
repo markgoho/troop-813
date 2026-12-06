@@ -7,7 +7,9 @@ import {
   isLastChance,
   meetingOver,
   nameList,
+  needsStay,
   pendingEvents,
+  stayDayLabel,
   upcomingEvents,
 } from "./kiosk-flow";
 import { scout } from "./testing/fakeLive";
@@ -120,6 +122,48 @@ describe("pendingEvents", () => {
     expect(pendingEvents(events, rsvps, MEETING).map((e) => e.id)).toEqual([
       "c",
     ]);
+  });
+});
+
+describe("Stay", () => {
+  const withStay = (r: WithId<RSVP>, stay: RSVP["stay"]): WithId<RSVP> => ({
+    ...r,
+    stay,
+  });
+
+  test("an Event that asks for a Stay is still pending for a going Scout without one", () => {
+    const events = [
+      event("asks", "2026-11-13", { asksStay: true }),
+      event("asksDone", "2026-11-20", { asksStay: true }),
+      event("asksNot", "2026-11-27", { asksStay: true }),
+      event("plain", "2026-12-04"),
+    ];
+    const rsvps = [
+      saved("asks", "going"),
+      withStay(saved("asksDone", "going"), "day"),
+      saved("asksNot", "notGoing"),
+      saved("plain", "going"),
+    ];
+
+    expect(pendingEvents(events, rsvps, MEETING).map((e) => e.id)).toEqual([
+      "asks",
+    ]);
+  });
+
+  test("needsStay: going, no Stay, on an Event that asks", () => {
+    const asks = event("e", "2026-11-13", { asksStay: true });
+    expect(needsStay(asks, "going", undefined)).toBe(true);
+    expect(needsStay(asks, "going", "overnight")).toBe(false);
+    expect(needsStay(asks, "notGoing", undefined)).toBe(false);
+    expect(needsStay(asks, null, undefined)).toBe(false);
+    expect(needsStay(event("p", "2026-11-13"), "going", undefined)).toBe(false);
+  });
+
+  test("the day is Saturday on a Fri–Sun Event, otherwise just the day", () => {
+    expect(stayDayLabel("2027-01-22", "2027-01-24")).toBe("Just Saturday");
+    expect(stayDayLabel("2027-01-23", "2027-01-23")).toBe("Just for the day");
+    expect(stayDayLabel("2027-03-19", "2027-03-22")).toBe("Just Saturday");
+    expect(stayDayLabel("2027-03-15", "2027-03-17")).toBe("Just for the day");
   });
 });
 

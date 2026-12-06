@@ -23,7 +23,7 @@
   // The inline "Undo <Scout>'s check-in?" confirm shared by Tonight and a
   // Meeting's page, with the RSVPs the Undo rolls back.
   import { onMount } from "svelte";
-  import type { RSVPAnswer } from "./contract.gen";
+  import type { RSVPAnswer, RSVPStay } from "./contract.gen";
 
   let {
     name,
@@ -46,8 +46,16 @@
   onMount(() => cancel?.focus());
   const id = $props.id();
 
-  const answerText = (a: RSVPAnswer | null) =>
-    a === "going" ? "Going" : a === "notGoing" ? "Not going" : "No answer";
+  const answerText = (a: RSVPAnswer | null, stay?: RSVPStay) =>
+    a === "going"
+      ? stay === "overnight"
+        ? "Going overnight"
+        : stay === "day"
+          ? "Going for the day"
+          : "Going"
+      : a === "notGoing"
+        ? "Not going"
+        : "No answer";
 </script>
 
 <span
@@ -70,7 +78,10 @@
     <ul id="{id}-list" aria-label="RSVPs this rolls back">
       {#each rollback as item (item.eventId)}
         <li>
-          {item.eventName}: {answerText(item.from)} → {answerText(item.to)}
+          {item.eventName}: {answerText(item.from, item.fromStay)} → {answerText(
+            item.to,
+            item.toStay,
+          )}
         </li>
       {/each}
     </ul>

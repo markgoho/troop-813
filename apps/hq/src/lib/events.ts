@@ -31,6 +31,10 @@ export interface Tally {
   going: number;
   notGoing: number;
   noAnswer: number;
+  /** Of going, by Stay (only meaningful on an Event that asks for one). */
+  overnight: number;
+  day: number;
+  stayUnknown: number;
 }
 
 /** Answers for one Event among the given (active) Scouts. */
@@ -39,16 +43,26 @@ export function tally(
   scouts: WithId<Scout>[],
   rsvps: WithId<RSVP>[],
 ): Tally {
-  const answers = new Map(
-    rsvps
-      .filter((r) => r.eventId === eventId)
-      .map((r) => [r.scoutId, r.answer]),
+  const byScout = new Map(
+    rsvps.filter((r) => r.eventId === eventId).map((r) => [r.scoutId, r]),
   );
-  const t: Tally = { going: 0, notGoing: 0, noAnswer: 0 };
+  const t: Tally = {
+    going: 0,
+    notGoing: 0,
+    noAnswer: 0,
+    overnight: 0,
+    day: 0,
+    stayUnknown: 0,
+  };
   for (const s of scouts) {
-    const a = answers.get(s.id) ?? null;
-    if (a === "going") t.going++;
-    else if (a === "notGoing") t.notGoing++;
+    const r = byScout.get(s.id);
+    const a = r?.answer ?? null;
+    if (a === "going") {
+      t.going++;
+      if (r?.stay === "overnight") t.overnight++;
+      else if (r?.stay === "day") t.day++;
+      else t.stayUnknown++;
+    } else if (a === "notGoing") t.notGoing++;
     else t.noAnswer++;
   }
   return t;

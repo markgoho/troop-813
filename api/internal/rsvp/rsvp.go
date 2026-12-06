@@ -37,19 +37,27 @@ const Collection = "rsvps"
 
 var (
 	ErrInvalidAnswer = errors.New("rsvp: answer must be going, notGoing or null")
+	// ErrInvalidStay means a Stay other than overnight or day, a Stay without
+	// going, or a Stay on an Event that doesn't ask for one.
+	ErrInvalidStay   = errors.New("rsvp: stay must be overnight or day, with going, on an Event that asks")
 	ErrEventNotFound = errors.New("rsvp: no such Event")
 	ErrScoutNotFound = errors.New("rsvp: no such Scout")
 )
 
-var validAnswers = []contract.RSVPAnswer{contract.RSVPAnswerGoing, contract.RSVPAnswerNotGoing}
+var (
+	validAnswers = []contract.RSVPAnswer{contract.RSVPAnswerGoing, contract.RSVPAnswerNotGoing}
+	validStays   = []contract.RSVPStay{contract.RSVPStayOvernight, contract.RSVPStayDay}
+)
 
 // DocID is the ID of the RSVP doc for an Event and a Scout.
 func DocID(eventID, scoutID string) string { return eventID + "_" + scoutID }
 
 // Change is one answer to record. A nil Answer clears the RSVP so the Kiosk
-// asks again. AttendanceID is the Kiosk check-in it was given in; nil for a Leader.
+// asks again. Stay goes only with going, on an Event that asks (CheckStay).
+// AttendanceID is the Kiosk check-in it was given in; nil for a Leader.
 type Change struct {
 	Answer       *contract.RSVPAnswer
+	Stay         *contract.RSVPStay
 	At           time.Time
 	By           string // a Leader's uid or a kioskSessionId
 	AttendanceID *string
@@ -121,10 +129,11 @@ func (d *Doc) RemoveAttendance(attendanceID string) bool {
 	return true
 }
 
-// Rollback is one answer that removing a check-in's entries would change.
+// Rollback is one answer (with its Stay) that removing a check-in's entries would change.
 type Rollback struct {
-	EventID  string
-	From, To *contract.RSVPAnswer
+	EventID          string
+	From, To         *contract.RSVPAnswer
+	FromStay, ToStay *contract.RSVPStay
 }
 
 // PreviewRollback lists the answers of scoutID that undoing check-in
@@ -143,11 +152,12 @@ func PreviewRollback(ctx context.Context, fs *firestore.Client, scoutID, attenda
 	for _, d := range docs {
 		h := d.withoutAttendance(attendanceID)
 		var to *contract.RSVPAnswer
+		var toStay *contract.RSVPStay
 		if len(h) > 0 {
-			to = h[len(h)-1].Answer
+			to, toStay = h[len(h)-1].Answer, h[len(h)-1].Stay
 		}
-		if !sameAnswer(d.data.Answer, to) {
-			out = append(out, Rollback{EventID: d.data.EventID, From: d.data.Answer, To: to})
+		if !same(d.data.Answer, to) || !same(d.data.Stay, toStay) {
+			out = append(out, Rollback{EventID: d.data.EventID, From: d.data.Answer, To: to, FromStay: d.data.Stay, ToStay: toStay})
 		}
 	}
 	return out, nil
@@ -177,9 +187,9 @@ const (
 // check-in's attendanceId, so Undo can take it back. The Scout must be
 // checked in, not undone, by this very session, and the Event must exist,
 // not be cancelled, and start after the Meeting date. Bumps the session's
-// lastActivityAt in the same transaction. Like every caller, an answer equal
-// to the current one appends nothing.
-func SetAtKiosk(ctx context.Context, fs *firestore.Client, k Kiosk, eventID, scoutID string, answer contract.RSVPAnswer) error {
+// lastActivityAt in the same transaction. Like every caller, an answer (and
+// Stay) equal to the current one appends nothing.
+func SetAtKiosk(ctx context.Context, fs *firestore.Client, k Kiosk, eventID, scoutID string, answer contract.RSVPAnswer, stay *contract.RSVPStay) error {
 	now := clock.Now(ctx)
 	meetingRef := fs.Collection(meetings).Doc(k.MeetingID)
 	eventRef := fs.Collection(events).Doc(eventID)
@@ -222,11 +232,15 @@ func SetAtKiosk(ctx context.Context, fs *firestore.Client, k Kiosk, eventID, sco
 		if e.Cancelled || e.StartDate <= k.MeetingID {
 			return ErrEventClosed
 		}
+		c := Change{Answer: &answer, Stay: stay, At: now, By: k.SessionID, AttendanceID: &attID}
+		if err := CheckStay(e, c); err != nil {
+			return err
+		}
 		d, err := Get(tx, fs, eventID, scoutID)
 		if err != nil {
 			return err
 		}
-		if _, err := d.Record(Change{Answer: &answer, At: now, By: k.SessionID, AttendanceID: &attID}); err != nil {
+		if _, err := d.Record(c); err != nil {
 			return err
 		}
 		if err := d.Save(tx); err != nil {
@@ -239,18 +253,36 @@ func SetAtKiosk(ctx context.Context, fs *firestore.Client, k Kiosk, eventID, sco
 // Answer is the current answer, nil when there is none.
 func (d *Doc) Answer() *contract.RSVPAnswer { return d.data.Answer }
 
-// Record appends c to the history, unless it would leave the answer
+// CheckStay reports ErrInvalidStay unless c's Stay, if any, is overnight or
+// day, goes with going, and e asks for one. Going without a Stay is fine:
+// the Kiosk asks for it at the next check-in.
+func CheckStay(e contract.Event, c Change) error {
+	if c.Stay == nil {
+		return nil
+	}
+	if !slices.Contains(validStays, *c.Stay) || c.Answer == nil || *c.Answer != contract.RSVPAnswerGoing || !e.AsksStay {
+		return ErrInvalidStay
+	}
+	return nil
+}
+
+// Record appends c to the history, unless it would leave the answer and Stay
 // unchanged (a repeat answer, or clearing an RSVP that has no answer), and
-// reports whether it did. It fails on an answer other than going or notGoing.
+// reports whether it did. It fails on an answer other than going or notGoing,
+// or a Stay without going; callers check the Event with CheckStay.
 func (d *Doc) Record(c Change) (bool, error) {
 	if c.Answer != nil && !slices.Contains(validAnswers, *c.Answer) {
 		return false, ErrInvalidAnswer
 	}
-	if sameAnswer(d.data.Answer, c.Answer) {
+	if c.Stay != nil && (c.Answer == nil || *c.Answer != contract.RSVPAnswerGoing) {
+		return false, ErrInvalidStay
+	}
+	if same(d.data.Answer, c.Answer) && same(d.data.Stay, c.Stay) {
 		return false, nil
 	}
 	d.setHistory(append(slices.Clone(d.data.History), contract.RSVPEntry{
 		Answer:       c.Answer,
+		Stay:         c.Stay,
 		At:           c.At,
 		By:           c.By,
 		AttendanceID: c.AttendanceID,
@@ -258,13 +290,13 @@ func (d *Doc) Record(c Change) (bool, error) {
 	return true, nil
 }
 
-// setHistory replaces the history and derives answer from it: the last
-// entry's answer, or null when no entry is left. Every change goes through here.
+// setHistory replaces the history and derives answer and Stay from it: the
+// last entry's, or none when no entry is left. Every change goes through here.
 func (d *Doc) setHistory(h []contract.RSVPEntry) {
 	d.data.History = h
-	d.data.Answer = nil
+	d.data.Answer, d.data.Stay = nil, nil
 	if len(h) > 0 {
-		d.data.Answer = h[len(h)-1].Answer
+		d.data.Answer, d.data.Stay = h[len(h)-1].Answer, h[len(h)-1].Stay
 	}
 	d.dirty = true
 }
@@ -280,23 +312,34 @@ func (d *Doc) Save(tx *firestore.Transaction) error {
 	return nil
 }
 
-// SetByLeader records a Leader's answer (nil clears it) for the Scout at
-// scout on the Event at event, both of which must exist. It runs its own
-// transaction, so it serializes with deleting the Event.
-func SetByLeader(ctx context.Context, fs *firestore.Client, event, scout *firestore.DocumentRef, answer *contract.RSVPAnswer, uid string) error {
+// SetByLeader records a Leader's answer (nil clears it) and Stay for the
+// Scout at scout on the Event at event, both of which must exist. It runs its
+// own transaction, so it serializes with deleting the Event.
+func SetByLeader(ctx context.Context, fs *firestore.Client, event, scout *firestore.DocumentRef, answer *contract.RSVPAnswer, stay *contract.RSVPStay, uid string) error {
 	now := clock.Now(ctx)
 	return fs.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
-		if err := mustExist(tx, event, ErrEventNotFound); err != nil {
-			return err
+		esnap, err := tx.Get(event)
+		if status.Code(err) == codes.NotFound {
+			return ErrEventNotFound
+		} else if err != nil {
+			return fmt.Errorf("rsvp: read %s: %w", event.Path, err)
+		}
+		var e contract.Event
+		if err := esnap.DataTo(&e); err != nil {
+			return fmt.Errorf("rsvp: decode %s: %w", event.Path, err)
 		}
 		if err := mustExist(tx, scout, ErrScoutNotFound); err != nil {
+			return err
+		}
+		c := Change{Answer: answer, Stay: stay, At: now, By: uid}
+		if err := CheckStay(e, c); err != nil {
 			return err
 		}
 		d, err := Get(tx, fs, event.ID, scout.ID)
 		if err != nil {
 			return err
 		}
-		if _, err := d.Record(Change{Answer: answer, At: now, By: uid}); err != nil {
+		if _, err := d.Record(c); err != nil {
 			return err
 		}
 		return d.Save(tx)
@@ -314,7 +357,7 @@ func mustExist(tx *firestore.Transaction, ref *firestore.DocumentRef, notFound e
 	return nil
 }
 
-func sameAnswer(a, b *contract.RSVPAnswer) bool {
+func same[T comparable](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

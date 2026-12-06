@@ -18,6 +18,7 @@ import type {
   PastMeetingCreated,
   PastMeetingRequest,
   RSVPAnswer,
+  RSVPStay,
   RSVPRollbackPreview,
   ScoutAttendance,
   ScoutHistory,
@@ -44,11 +45,12 @@ export interface Api {
   setEventCancelled(id: string, cancelled: boolean): Promise<void>;
   /** Refused with 409 in_use while the Event has any RSVP doc. */
   deleteEvent(id: string): Promise<void>;
-  /** A Leader sets, changes or (null) clears a Scout's RSVP. */
+  /** A Leader sets, changes or (null) clears a Scout's RSVP; stay only with going, on an Event that asks. */
   setRsvp(
     eventId: string,
     scoutId: string,
     answer: RSVPAnswer | null,
+    stay?: RSVPStay,
   ): Promise<void>;
   /** Leader only: adds an active Scout. ApiError 409 duplicate_scout for an active exact match. */
   addScout(scout: AddScoutRequest): Promise<AddScoutResponse>;
@@ -196,8 +198,8 @@ export function httpApi(
     deleteEvent: async (id) => {
       await send(fetchFn, token, "DELETE", eventPath(id));
     },
-    setRsvp: async (eventId, scoutId, answer) => {
-      const body: SetRSVP = { answer };
+    setRsvp: async (eventId, scoutId, answer, stay) => {
+      const body: SetRSVP = stay ? { answer, stay } : { answer };
       const path = `${eventPath(eventId)}/rsvps/${encodeURIComponent(scoutId)}`;
       await send(fetchFn, token, "PUT", path, body);
     },

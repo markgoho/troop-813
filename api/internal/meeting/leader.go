@@ -123,7 +123,7 @@ func PreviewUndo(ctx context.Context, fs *firestore.Client, meetingID, attendanc
 	}
 	items := make([]contract.RSVPRollbackItem, 0, len(rolls))
 	for _, r := range rolls {
-		item := contract.RSVPRollbackItem{EventID: r.EventID, From: r.From, To: r.To}
+		item := contract.RSVPRollbackItem{EventID: r.EventID, From: r.From, To: r.To, FromStay: r.FromStay, ToStay: r.ToStay}
 		es, err := fs.Collection("events").Doc(r.EventID).Get(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("meeting: read events/%s: %w", r.EventID, err)

@@ -131,6 +131,34 @@ describe("Scout page", () => {
     );
   });
 
+  test("on an Event that asks, a going RSVP shows the Stay", async () => {
+    const { live } = setup();
+    live.eventsStore.set(
+      ready([
+        {
+          ...event("klon", "Winter Klondike", "2027-01-22", "2027-01-24"),
+          asksStay: true,
+        },
+        event("later", "Cabin Camping", "2027-03-19", "2027-03-22"),
+      ]),
+    );
+    live.rsvpsStore.set(
+      ready([
+        { ...rsvp("klon", "a1", "going"), stay: "day" },
+        rsvp("later", "a1", "going"),
+      ]),
+    );
+    await tick();
+
+    const rows = within(screen.getByRole("list", { name: "Events" }))
+      .getAllByRole("listitem")
+      .map((li) => li.textContent?.replace(/\s+/g, " ").trim());
+    expect(rows).toEqual([
+      "Winter Klondike Fri 1/22 – Sun 1/24 Going · Saturday",
+      "Cabin Camping Fri 3/19 – Mon 3/22 Going",
+    ]);
+  });
+
   test("a cleared RSVP reads as No answer and does not make a past Event show", async () => {
     const { live } = setup();
     live.eventsStore.set(

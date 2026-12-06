@@ -6,9 +6,10 @@
   import { resolve } from "$app/paths";
   import CaretRight from "phosphor-svelte/lib/CaretRight";
   import type { Api } from "./api";
-  import type { ScoutHistory } from "./contract.gen";
+  import type { Event, RSVPStay, ScoutHistory } from "./contract.gen";
   import { dateRange, shortDay } from "./dates";
   import { docsOf, splitEvents } from "./events";
+  import { stayDayLabel } from "./kiosk-flow";
   import type { Live } from "./live";
   import { fullName } from "./scouts";
 
@@ -58,13 +59,14 @@
     loaded.state === "missing" || ($scouts.state === "ready" && !scout),
   );
 
-  const answers = $derived(
+  const mine = $derived(
     new Map(
       docsOf($rsvps)
         .filter((r) => r.scoutId === scoutId)
-        .map((r) => [r.eventId, r.answer]),
+        .map((r) => [r.eventId, r]),
     ),
   );
+  const answers = $derived(new Map([...mine].map(([id, r]) => [id, r.answer])));
   // Upcoming Events always; past Events only when this Scout answered.
   const shown = $derived.by(() => {
     const { upcoming, past } = splitEvents(docsOf($events), today);
@@ -72,6 +74,14 @@
   });
 
   const label = { going: "Going", notGoing: "Not going" } as const;
+  // " · Overnight" / " · Saturday" (or " · Day") on an Event that asks.
+  function stayText(e: Event, stay: RSVPStay | undefined): string {
+    if (!e.asksStay || !stay) return "";
+    if (stay === "overnight") return " · Overnight";
+    return stayDayLabel(e.startDate, e.endDate) === "Just Saturday"
+      ? " · Saturday"
+      : " · Day";
+  }
 </script>
 
 <svelte:head>
@@ -131,7 +141,10 @@
             <span
               class="pill"
               class:ok={a === "going"}
-              class:bad={a === "notGoing"}>{a ? label[a] : "No answer"}</span
+              class:bad={a === "notGoing"}
+              >{a ? label[a] : "No answer"}{a === "going"
+                ? stayText(e, mine.get(e.id)?.stay)
+                : ""}</span
             >
           </li>
         {/each}

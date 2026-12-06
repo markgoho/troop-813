@@ -41,6 +41,10 @@ _Avoid_: Meeting, activity, outing
 **Campout**:
 The most common kind of Event: an overnight trip, typically Friday through Sunday.
 
+**Stay**:
+A going Scout's answer to whether they camp overnight or come just for the day, asked only on Events set to ask it. On a Fri–Sun Campout the day is Saturday, when the main event runs.
+_Avoid_: Day trip, overnight RSVP
+
 **Attendance**:
 The record that a Scout was present at a particular Meeting.
 _Avoid_: Check-in (the act; Attendance is the record)

@@ -50,8 +50,9 @@ func (h Handlers) Create(w http.ResponseWriter, r *http.Request) {
 	router.WriteJSON(w, http.StatusCreated, contract.EventCreated{ID: ref.ID})
 }
 
-// Update is PUT /api/events/{id} → 204. It replaces name, dates and
-// location (empty removes it) and keeps cancelled.
+// Update is PUT /api/events/{id} → 204. It replaces name, dates, location
+// (empty removes it) and asksStay, and keeps cancelled. Turning asksStay on
+// after RSVPs are in makes the Kiosk ask going Scouts for their Stay.
 func (h Handlers) Update(w http.ResponseWriter, r *http.Request) {
 	e, ok := decodeEvent(w, r)
 	if !ok {
@@ -66,6 +67,7 @@ func (h Handlers) Update(w http.ResponseWriter, r *http.Request) {
 		{Path: "startDate", Value: e.StartDate},
 		{Path: "endDate", Value: e.EndDate},
 		{Path: "location", Value: location},
+		{Path: "asksStay", Value: e.AsksStay},
 	})
 }
 
@@ -117,7 +119,7 @@ func (h Handlers) SetRSVP(w http.ResponseWriter, r *http.Request) {
 	event := h.FS.Collection(Collection).Doc(r.PathValue("id"))
 	scout := h.FS.Collection(roster.Scouts).Doc(r.PathValue("scoutId"))
 	uid := auth.UID(router.CallerFrom(r.Context()))
-	writeResult(w, rsvp.SetByLeader(r.Context(), h.FS, event, scout, body.Answer, uid))
+	writeResult(w, rsvp.SetByLeader(r.Context(), h.FS, event, scout, body.Answer, body.Stay, uid))
 }
 
 func writeResult(w http.ResponseWriter, err error) {
@@ -126,7 +128,7 @@ func writeResult(w http.ResponseWriter, err error) {
 		w.WriteHeader(http.StatusNoContent)
 	case status.Code(err) == codes.NotFound, errors.Is(err, rsvp.ErrEventNotFound), errors.Is(err, rsvp.ErrScoutNotFound):
 		router.WriteError(w, http.StatusNotFound, contract.ErrorCodeNotFound)
-	case errors.Is(err, errInvalid), errors.Is(err, rsvp.ErrInvalidAnswer):
+	case errors.Is(err, errInvalid), errors.Is(err, rsvp.ErrInvalidAnswer), errors.Is(err, rsvp.ErrInvalidStay):
 		router.WriteError(w, http.StatusBadRequest, contract.ErrorCodeBadRequest)
 	case errors.Is(err, errInUse):
 		router.WriteError(w, http.StatusConflict, contract.ErrorCodeInUse)
@@ -158,6 +160,7 @@ func validate(in contract.EventInput) (contract.Event, error) {
 		StartDate: in.StartDate,
 		EndDate:   in.EndDate,
 		Location:  strings.TrimSpace(in.Location),
+		AsksStay:  in.AsksStay,
 	}
 	start, err1 := time.Parse(time.DateOnly, e.StartDate)
 	end, err2 := time.Parse(time.DateOnly, e.EndDate)

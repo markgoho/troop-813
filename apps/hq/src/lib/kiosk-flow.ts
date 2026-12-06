@@ -4,7 +4,7 @@
 //
 // So far: the name list, the RSVP questions
 // (pendingEvents, upcomingEvents, isLastChance) and sleep (asleep, meetingOver).
-import type { Event, RSVP, Scout } from "./contract.gen";
+import type { Event, RSVP, RSVPAnswer, RSVPStay, Scout } from "./contract.gen";
 import { meetingEnds } from "./dates";
 import type { WithId } from "./live";
 
@@ -39,17 +39,46 @@ export function nameList(scouts: WithId<Scout>[]): NameListEntry[] {
 /**
  * Events a Scout is still asked about (stories 24, 32, 33): not cancelled,
  * the Meeting is before the start date, and no saved answer (a cleared RSVP
- * has none). Soonest first.
+ * has none), or going with no Stay on an Event that asks for one. Soonest first.
  */
 export function pendingEvents(
   events: WithId<Event>[],
   rsvps: WithId<RSVP>[],
   meetingDate: string,
 ): WithId<Event>[] {
-  const answered = new Set(
-    rsvps.filter((r) => r.answer !== null).map((r) => r.eventId),
-  );
-  return upcomingEvents(events, meetingDate).filter((e) => !answered.has(e.id));
+  const byEvent = new Map(rsvps.map((r) => [r.eventId, r]));
+  return upcomingEvents(events, meetingDate).filter((e) => {
+    const r = byEvent.get(e.id);
+    return !r || r.answer === null || needsStay(e, r.answer, r.stay);
+  });
+}
+
+/**
+ * A going Scout still owes their Stay: the Event asks for one and none is
+ * saved. Scouts who said going before the Event asked get only this question.
+ */
+export function needsStay(
+  event: Event,
+  answer: RSVPAnswer | null,
+  stay: RSVPStay | undefined,
+): boolean {
+  return event.asksStay === true && answer === "going" && !stay;
+}
+
+/**
+ * The day choice of the Stay question: on an Event of several days that
+ * takes in a Saturday (a Fri–Sun Campout) the day is Saturday's main event.
+ */
+export function stayDayLabel(startDate: string, endDate: string): string {
+  if (startDate === endDate) return "Just for the day";
+  for (
+    let t = Date.parse(`${startDate}T00:00:00Z`);
+    t <= Date.parse(`${endDate}T00:00:00Z`);
+    t += DAY_MS
+  ) {
+    if (new Date(t).getUTCDay() === 6) return "Just Saturday";
+  }
+  return "Just for the day";
 }
 
 /** Events the Kiosk summary lists: not cancelled and not begun, soonest first. */

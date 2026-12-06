@@ -353,6 +353,13 @@ describe("Tonight", () => {
           from: "notGoing" as const,
           to: null,
         },
+        {
+          eventId: "klon",
+          eventName: "Winter Klondike",
+          from: "going" as const,
+          fromStay: "overnight" as const,
+          to: "going" as const,
+        },
       ],
     }));
     const { live } = setup({ rsvpRollbackPreview });
@@ -375,6 +382,7 @@ describe("Tonight", () => {
     ).toEqual([
       "Fall Campout: Going → Not going",
       "Winter Campout: Not going → No answer",
+      "Winter Klondike: Going overnight → Going",
     ]);
   });
 

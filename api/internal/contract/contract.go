@@ -76,12 +76,15 @@ type Me struct {
 
 // Event is the Firestore doc events/{id}: a non-Meeting troop activity
 // Scouts RSVP to. Dates are YYYY-MM-DD with no time; endDate >= startDate.
+// AsksStay: a Scout who is going also says their Stay (overnight or just the
+// day); Events written before it existed read as false.
 type Event struct {
 	Name      string `json:"name" firestore:"name"`
 	StartDate string `json:"startDate" firestore:"startDate"`
 	EndDate   string `json:"endDate" firestore:"endDate"`
 	Location  string `json:"location,omitempty" firestore:"location,omitempty"`
 	Cancelled bool   `json:"cancelled" firestore:"cancelled"`
+	AsksStay  bool   `json:"asksStay,omitempty" firestore:"asksStay"`
 }
 
 // EventInput is the body of POST /api/events and PUT /api/events/{id}.
@@ -91,6 +94,7 @@ type EventInput struct {
 	StartDate string `json:"startDate"`
 	EndDate   string `json:"endDate"`
 	Location  string `json:"location,omitempty"`
+	AsksStay  bool   `json:"asksStay,omitempty"`
 }
 
 // EventCreated is the body of a 201 from POST /api/events.
@@ -106,6 +110,16 @@ const (
 	RSVPAnswerNotGoing RSVPAnswer = "notGoing"
 )
 
+// RSVPStay is a going Scout's Stay at an Event that asks for one: the whole
+// Event (overnight) or just the day (on a Fri–Sun Campout, Saturday's main
+// event). Absent means not given.
+type RSVPStay string
+
+const (
+	RSVPStayOvernight RSVPStay = "overnight"
+	RSVPStayDay       RSVPStay = "day"
+)
+
 // RSVPEntry is one change to an RSVP (ADR 0004). AttendanceID is the Kiosk
 // check-in the answer was given in, or null for a Leader's change. A null
 // Answer is a clear: the Kiosk asks the Scout again.
@@ -114,6 +128,8 @@ type RSVPEntry struct {
 	At           time.Time   `json:"at" firestore:"at"`
 	By           string      `json:"by" firestore:"by"` // a Leader's uid or a kioskSessionId
 	AttendanceID *string     `json:"attendanceId" firestore:"attendanceId" tstype:"string | null,required"`
+	// Stay is set only with a going answer on an Event that asks for it.
+	Stay *RSVPStay `json:"stay,omitempty" firestore:"stay,omitempty" tstype:"RSVPStay"`
 }
 
 // RSVP is the Firestore doc rsvps/{eventId}_{scoutId}. Answer always equals
@@ -124,13 +140,16 @@ type RSVP struct {
 	EventID string      `json:"eventId" firestore:"eventId"`
 	ScoutID string      `json:"scoutId" firestore:"scoutId"`
 	Answer  *RSVPAnswer `json:"answer" firestore:"answer" tstype:"RSVPAnswer | null,required"`
+	Stay    *RSVPStay   `json:"stay,omitempty" firestore:"stay,omitempty" tstype:"RSVPStay"` // the last entry's, like Answer
 	History []RSVPEntry `json:"history" firestore:"history"`
 }
 
 // SetRSVP is the body of PUT /api/events/{eventId}/rsvps/{scoutId}, a
-// Leader setting or (with null) clearing a Scout's RSVP.
+// Leader setting or (with null) clearing a Scout's RSVP. Stay only with
+// going, on an Event that asks for it.
 type SetRSVP struct {
 	Answer *RSVPAnswer `json:"answer" tstype:"RSVPAnswer | null,required"`
+	Stay   *RSVPStay   `json:"stay,omitempty" tstype:"RSVPStay"`
 }
 
 // UserSummary is one row of the Access tab.
@@ -327,6 +346,8 @@ type KioskSetRSVPRequest struct {
 	EventID string     `json:"eventId"`
 	ScoutID string     `json:"scoutId"`
 	Answer  RSVPAnswer `json:"answer"`
+	// Stay goes with going on an Event that asks for it.
+	Stay *RSVPStay `json:"stay,omitempty" tstype:"RSVPStay"`
 }
 
 // RSVPRollbackItem is one answer Undo check-in would roll back: the RSVP's
@@ -336,6 +357,8 @@ type RSVPRollbackItem struct {
 	EventName string      `json:"eventName"`
 	From      *RSVPAnswer `json:"from" tstype:"RSVPAnswer | null,required"`
 	To        *RSVPAnswer `json:"to" tstype:"RSVPAnswer | null,required"`
+	FromStay  *RSVPStay   `json:"fromStay,omitempty" tstype:"RSVPStay"`
+	ToStay    *RSVPStay   `json:"toStay,omitempty" tstype:"RSVPStay"`
 }
 
 // RSVPRollbackPreview is the body of GET /api/meetings/{date}/attendance/{id}/rsvp-rollback

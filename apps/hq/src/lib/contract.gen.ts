@@ -101,6 +101,8 @@ export interface Me {
 /**
  * Event is the Firestore doc events/{id}: a non-Meeting troop activity
  * Scouts RSVP to. Dates are YYYY-MM-DD with no time; endDate >= startDate.
+ * AsksStay: a Scout who is going also says their Stay (overnight or just the
+ * day); Events written before it existed read as false.
  */
 export interface Event {
   name: string;
@@ -108,6 +110,7 @@ export interface Event {
   endDate: string;
   location?: string;
   cancelled: boolean;
+  asksStay?: boolean;
 }
 /**
  * EventInput is the body of POST /api/events and PUT /api/events/{id}.
@@ -118,6 +121,7 @@ export interface EventInput {
   startDate: string;
   endDate: string;
   location?: string;
+  asksStay?: boolean;
 }
 /**
  * EventCreated is the body of a 201 from POST /api/events.
@@ -132,6 +136,14 @@ export const RSVPAnswerGoing = "going";
 export const RSVPAnswerNotGoing = "notGoing";
 export type RSVPAnswer = typeof RSVPAnswerGoing | typeof RSVPAnswerNotGoing;
 /**
+ * RSVPStay is a going Scout's Stay at an Event that asks for one: the whole
+ * Event (overnight) or just the day (on a Fri–Sun Campout, Saturday's main
+ * event). Absent means not given.
+ */
+export const RSVPStayOvernight = "overnight";
+export const RSVPStayDay = "day";
+export type RSVPStay = typeof RSVPStayOvernight | typeof RSVPStayDay;
+/**
  * RSVPEntry is one change to an RSVP (ADR 0004). AttendanceID is the Kiosk
  * check-in the answer was given in, or null for a Leader's change. A null
  * Answer is a clear: the Kiosk asks the Scout again.
@@ -141,6 +153,10 @@ export interface RSVPEntry {
   at: Timestamp;
   by: string; // a Leader's uid or a kioskSessionId
   attendanceId: string | null;
+  /**
+   * Stay is set only with a going answer on an Event that asks for it.
+   */
+  stay?: RSVPStay;
 }
 /**
  * RSVP is the Firestore doc rsvps/{eventId}_{scoutId}. Answer always equals
@@ -152,14 +168,17 @@ export interface RSVP {
   eventId: string;
   scoutId: string;
   answer: RSVPAnswer | null;
+  stay?: RSVPStay; // the last entry's, like Answer
   history: RSVPEntry[];
 }
 /**
  * SetRSVP is the body of PUT /api/events/{eventId}/rsvps/{scoutId}, a
- * Leader setting or (with null) clearing a Scout's RSVP.
+ * Leader setting or (with null) clearing a Scout's RSVP. Stay only with
+ * going, on an Event that asks for it.
  */
 export interface SetRSVP {
   answer: RSVPAnswer | null;
+  stay?: RSVPStay;
 }
 /**
  * UserSummary is one row of the Access tab.
@@ -394,6 +413,10 @@ export interface KioskSetRSVPRequest {
   eventId: string;
   scoutId: string;
   answer: RSVPAnswer;
+  /**
+   * Stay goes with going on an Event that asks for it.
+   */
+  stay?: RSVPStay;
 }
 /**
  * RSVPRollbackItem is one answer Undo check-in would roll back: the RSVP's
@@ -404,6 +427,8 @@ export interface RSVPRollbackItem {
   eventName: string;
   from: RSVPAnswer | null;
   to: RSVPAnswer | null;
+  fromStay?: RSVPStay;
+  toStay?: RSVPStay;
 }
 /**
  * RSVPRollbackPreview is the body of GET /api/meetings/{date}/attendance/{id}/rsvp-rollback

@@ -7,6 +7,11 @@
   // an answer. Done goes back to the name list. The tablet stays on its stand,
   // so "I'm not <Scout>" lets whoever walks up next out of someone else's cards.
   //
+  // An Event that asks for a Stay: Going opens a second question (overnight
+  // or just the day) on the same card, and the two are saved together, so
+  // walking away mid-card saves nothing. A Scout already going with no Stay
+  // (they answered before the Event asked) gets only that second question.
+  //
   // With nothing pending the Scout still sees the summary of their answers
   // (story 30); only when there are no upcoming Events at all is there no
   // stage: onDone() right away.
@@ -14,13 +19,15 @@
   // reshuffle the rest.
   import Check from "phosphor-svelte/lib/Check";
   import { ApiError, type Api } from "./api";
-  import type { RSVPAnswer } from "./contract.gen";
+  import type { RSVPAnswer, RSVPStay } from "./contract.gen";
   import { dateRange } from "./dates";
   import { docsOf } from "./events";
   import {
     isLastChance,
     type NameListEntry,
+    needsStay,
     pendingEvents,
+    stayDayLabel,
     upcomingEvents,
   } from "./kiosk-flow";
   import type { Live } from "./live";
@@ -64,7 +71,11 @@
   const failed = $derived($events.state === "error" || $mine.state === "error");
 
   // Answers sent from this screen, ahead of the live snapshot.
-  let sent = $state<Record<string, RSVPAnswer>>({});
+  let sent = $state<Record<string, { answer: RSVPAnswer; stay?: RSVPStay }>>(
+    {},
+  );
+  // The Scout tapped Going on a card that asks for a Stay: show that question.
+  let pickedGoing = $state(false);
   // Event IDs to ask, fixed at first load; null until then.
   let queue = $state<string[] | null>(null);
   let index = $state(0);
@@ -94,37 +105,64 @@
         : null,
   );
 
-  // Each card and the summary is its own screen for the tap guard: answer
-  // buttons stay put between cards, so a double tap would answer the next one.
+  function savedOf(eventId: string): {
+    answer: RSVPAnswer | null;
+    stay?: RSVPStay;
+  } {
+    const doc = docsOf($mine).find((r) => r.eventId === eventId);
+    return sent[eventId] ?? { answer: doc?.answer ?? null, stay: doc?.stay };
+  }
+  const answerOf = (eventId: string) => savedOf(eventId).answer;
+
+  // Only the Stay is asked: a queued card for a Scout already going.
+  const followUp = $derived(
+    current !== null &&
+      changing === null &&
+      needsStay(current, answerOf(current.id), savedOf(current.id).stay),
+  );
+  const askingStay = $derived(pickedGoing || followUp);
+
+  // Each card, each card's Stay question, and the summary is its own screen
+  // for the tap guard: answer buttons stay put between them, so a double tap
+  // would answer the next one.
   $effect(() => {
     if (queue !== null)
-      onScreen?.(`rsvp:${scout.id}:${current?.id ?? "summary"}`);
+      onScreen?.(
+        `rsvp:${scout.id}:${current?.id ?? "summary"}${askingStay ? ":stay" : ""}`,
+      );
   });
 
-  function answerOf(eventId: string): RSVPAnswer | null {
-    return (
-      sent[eventId] ??
-      docsOf($mine).find((r) => r.eventId === eventId)?.answer ??
-      null
-    );
+  function answerText(eventId: string): string {
+    const { answer: a, stay } = savedOf(eventId);
+    if (a === "notGoing") return "Not going";
+    if (a !== "going") return "No answer";
+    const e = byId.get(eventId);
+    if (stay === "overnight") return "Going · Overnight";
+    if (stay === "day" && e)
+      return stayDayLabel(e.startDate, e.endDate) === "Just Saturday"
+        ? "Going · Saturday"
+        : "Going · Day";
+    return "Going";
   }
-
-  const answerText = (a: RSVPAnswer | null) =>
-    a === "going" ? "Going" : a === "notGoing" ? "Not going" : "No answer";
 
   /** Moves past the current card (a skipped Event too). */
   function advance() {
     message = null;
+    pickedGoing = false;
     if (changing !== null) changing = null;
     else index += 1;
   }
 
-  async function answer(eventId: string, a: RSVPAnswer) {
+  async function answer(eventId: string, a: RSVPAnswer, stay?: RSVPStay) {
     saving = true;
     message = null;
     try {
-      await api.kioskSetRsvp({ eventId, scoutId: scout.id, answer: a });
-      sent[eventId] = a;
+      await api.kioskSetRsvp(
+        stay
+          ? { eventId, scoutId: scout.id, answer: a, stay }
+          : { eventId, scoutId: scout.id, answer: a },
+      );
+      sent[eventId] = stay ? { answer: a, stay } : { answer: a };
       advance();
     } catch (err) {
       const code = err instanceof ApiError ? err.body?.code : undefined;
@@ -173,33 +211,78 @@
         </p>
       {/if}
     </div>
-    <p class="ask">{scout.label}, are you going?</p>
-    <div class="choices" aria-busy={saving}>
-      <button
-        type="button"
-        class="yes"
-        disabled={saving}
-        onclick={() => void answer(event.id, "going")}
-      >
-        Going
-      </button>
-      <button
-        type="button"
-        disabled={saving}
-        onclick={() => void answer(event.id, "notGoing")}
-      >
-        Not going
-      </button>
-      {#if changing !== null}
-        <button type="button" disabled={saving} onclick={advance}>Back</button>
-      {:else}
-        <button type="button" disabled={saving} onclick={advance}>
-          {isLastChance(event.startDate, meetingId)
-            ? "Not sure"
-            : "Ask me next week"}
+    {#if askingStay}
+      {@const day = stayDayLabel(event.startDate, event.endDate)}
+      {@const question = `camping overnight or ${day.replace("Just", "just")}?`}
+      <p class="ask">
+        {followUp
+          ? `${scout.label}, you're going! ${question.charAt(0).toUpperCase()}${question.slice(1)}`
+          : `${scout.label}, ${question}`}
+      </p>
+      <div class="choices" aria-busy={saving}>
+        <button
+          type="button"
+          class="yes"
+          disabled={saving}
+          onclick={() => void answer(event.id, "going", "overnight")}
+        >
+          Overnight
         </button>
-      {/if}
-    </div>
+        <button
+          type="button"
+          class="yes"
+          disabled={saving}
+          onclick={() => void answer(event.id, "going", "day")}
+        >
+          {day}
+        </button>
+        {#if followUp}
+          <button type="button" disabled={saving} onclick={advance}>
+            {isLastChance(event.startDate, meetingId)
+              ? "Not sure"
+              : "Ask me next week"}
+          </button>
+        {:else}
+          <button
+            type="button"
+            disabled={saving}
+            onclick={() => (pickedGoing = false)}>Back</button
+          >
+        {/if}
+      </div>
+    {:else}
+      <p class="ask">{scout.label}, are you going?</p>
+      <div class="choices" aria-busy={saving}>
+        <button
+          type="button"
+          class="yes"
+          disabled={saving}
+          onclick={() =>
+            event.asksStay
+              ? (pickedGoing = true)
+              : void answer(event.id, "going")}
+        >
+          Going
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onclick={() => void answer(event.id, "notGoing")}
+        >
+          Not going
+        </button>
+        {#if changing !== null}
+          <button type="button" disabled={saving} onclick={advance}>Back</button
+          >
+        {:else}
+          <button type="button" disabled={saving} onclick={advance}>
+            {isLastChance(event.startDate, meetingId)
+              ? "Not sure"
+              : "Ask me next week"}
+          </button>
+        {/if}
+      </div>
+    {/if}
     {#if message}<p role="alert" class="alert">{message}</p>{/if}
     {#if changing === null && queue.length > 0}
       <p class="progress">{index + 1} of {queue.length}</p>
@@ -215,12 +298,15 @@
           <strong>{event.name}</strong>
           <span>{dateRange(event.startDate, event.endDate)}</span>
           <span class="answer {answerOf(event.id) ?? 'none'}"
-            >{answerText(answerOf(event.id))}</span
+            >{answerText(event.id)}</span
           >
           <button
             type="button"
             aria-label="Change {event.name}"
-            onclick={() => (changing = event.id)}
+            onclick={() => {
+              pickedGoing = false;
+              changing = event.id;
+            }}
           >
             Change
           </button>

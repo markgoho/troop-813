@@ -407,22 +407,4 @@
   .counts.stays li:nth-child(5) .big {
     color: var(--muted);
   }
-  .unknown {
-    color: var(--warn);
-    font-size: 0.875rem;
-    font-weight: 700;
-  }
-  [role="radiogroup"] label.c-going:has(input:checked) {
-    background: var(--ok);
-    color: var(--on-ok);
-  }
-  /* "Not going" chosen reads red, "—" (cleared) neutral, as in the prototype. */
-  [role="radiogroup"] label.c-notGoing:has(input:checked) {
-    background: var(--bad);
-    color: var(--on-bad);
-  }
-  [role="radiogroup"] label.c-clear:has(input:checked) {
-    background: var(--bg);
-    color: var(--ink);
-  }
 </style>

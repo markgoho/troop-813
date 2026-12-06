@@ -11,7 +11,7 @@ web
 - **Scouts** (Scouts BSA, ages 11–17, ~30 on the Roster) at the Monday Meeting, using the **Meeting Kiosk** on one shared troop Pixel Tablet on a stand inside the lodge. Each Scout confirms who they are (records Attendance), answers RSVPs for upcoming Events, on arrival, then walks away. Short, one-at-a-time sessions.
 - **Leaders** on their own phones (Leader screens: Tonight / Roster / Events / Meetings). They watch and fix tonight's Meeting live, manage the Roster and Events, backfill past Meetings, set RSVPs and check per-Scout history.
 - **Admin**: the one Leader who unlocks the Kiosk on the tablet (Google sign-in, then Start today's Meeting) and grants Leader access (Access tab).
-- **Parents** who sign in see only a waiting page. Parent screens are planned for later, not built.
+- **Parents** on their own phones, once the Admin links them to their Scouts (ADR 0007): one RSVPs screen to answer Going / Not going for each linked Scout's upcoming Events. Anyone signed in but not linked yet is Waiting and sees a waiting page.
 
 ## Product Purpose
 

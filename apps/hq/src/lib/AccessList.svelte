@@ -323,23 +323,32 @@
   .picker {
     flex-basis: 100%;
   }
+  .picker .buttons {
+    padding-top: 0.5rem;
+  }
   fieldset {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
     margin: 0;
-    padding: 0.75rem;
+    padding: 0.25rem 0.75rem 0.75rem;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
   }
+  legend {
+    padding-inline: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  /* A list of choices, not a form label: Scout names read as body text. */
   fieldset label {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.625rem;
     min-height: 2.75rem;
-  }
-  fieldset input {
-    width: 1.25rem;
-    height: 1.25rem;
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--ink);
+    cursor: pointer;
   }
 </style>

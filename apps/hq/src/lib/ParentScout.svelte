@@ -34,28 +34,47 @@
   );
   const byEvent = $derived(new Map(docsOf($rsvps).map((r) => [r.eventId, r])));
 
+  // label names the answer in full (the radio's name and the announcement);
+  // text is what the segment shows, short enough for three on a phone.
   interface Choice {
     answer: RSVPAnswer;
     stay?: RSVPStay;
     label: string;
+    text: string;
+    cls: "c-going" | "c-notGoing";
   }
+
+  const notGoing: Choice = {
+    answer: "notGoing",
+    label: "Not going",
+    text: "Not going",
+    cls: "c-notGoing",
+  };
 
   function choices(e: Event): Choice[] {
     if (!e.asksStay) {
       return [
-        { answer: "going", label: "Going" },
-        { answer: "notGoing", label: "Not going" },
+        { answer: "going", label: "Going", text: "Going", cls: "c-going" },
+        notGoing,
       ];
     }
     const saturday = stayDayLabel(e.startDate, e.endDate) === "Just Saturday";
     return [
-      { answer: "going", stay: "overnight", label: "Going overnight" },
+      {
+        answer: "going",
+        stay: "overnight",
+        label: "Going overnight",
+        text: "Overnight",
+        cls: "c-going",
+      },
       {
         answer: "going",
         stay: "day",
         label: saturday ? "Going Saturday only" : "Going for the day",
+        text: saturday ? "Saturday" : "Day",
+        cls: "c-going",
       },
-      { answer: "notGoing", label: "Not going" },
+      notGoing,
     ];
   }
 
@@ -115,7 +134,7 @@
             aria-label="{e.name}, {dateRange(e.startDate, e.endDate)}"
           >
             {#each choices(e) as c (c.label)}
-              <label>
+              <label class={c.cls}>
                 <input
                   type="radio"
                   name="rsvp-{scoutId}-{e.id}"
@@ -123,7 +142,7 @@
                   checked={checked(e, c)}
                   onchange={() => void choose(e, c)}
                 />
-                {c.label}
+                {c.text}
               </label>
             {/each}
           </div>
@@ -137,24 +156,15 @@
 {/if}
 
 <style>
+  section {
+    display: grid;
+    gap: 0.5rem;
+  }
+  /* Name on its own line; the dates, then the switch at the row's end. */
   [role="radiogroup"] {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    margin-left: auto;
+  }
+  .unknown {
     flex-basis: 100%;
-  }
-  label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding: 0 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-  }
-  label:has(input:checked) {
-    background: var(--fill);
-    border-color: var(--fill);
-    color: var(--fill-ink);
   }
 </style>

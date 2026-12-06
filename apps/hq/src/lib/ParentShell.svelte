@@ -11,9 +11,19 @@
 <div class="leader">
   <header class="bar">
     <span>Troop 813 HQ</span>
-    <button type="button" class="quiet" onclick={() => void session.signOut()}>
+    <button type="button" onclick={() => void session.signOut()}>
       Sign out
     </button>
   </header>
   {@render children()}
 </div>
+
+<style>
+  /* The bar's label is display caps; its one action reads as a plain button. */
+  button {
+    margin-left: auto;
+    font-family: var(--body);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+</style>

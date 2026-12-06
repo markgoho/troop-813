@@ -539,3 +539,23 @@
 ) {
   outline-color: currentColor;
 }
+/* The answer's own colour once chosen: Going green, Not going red, the
+   cleared "—" neutral (Event page and Parent screen). */
+:where(.leader [role="radiogroup"] label.c-going:has(input:checked)) {
+  background: var(--ok);
+  color: var(--on-ok);
+}
+:where(.leader [role="radiogroup"] label.c-notGoing:has(input:checked)) {
+  background: var(--bad);
+  color: var(--on-bad);
+}
+:where(.leader [role="radiogroup"] label.c-clear:has(input:checked)) {
+  background: var(--bg);
+  color: var(--ink);
+}
+/* Going with no Stay yet, on an Event that asks for one. */
+:where(.leader .unknown) {
+  color: var(--warn);
+  font-size: 0.875rem;
+  font-weight: 700;
+}

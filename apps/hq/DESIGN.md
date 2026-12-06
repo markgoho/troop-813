@@ -396,13 +396,15 @@ A grid of outlined name buttons (4rem to 8rem tall, text 1.375rem growing to 2re
 
 ### Segmented RSVP Switch (signature, Leader)
 
-A radiogroup drawn as one 8px-cornered outlined control with hairline dividers; each option is at least 3rem by 2.75rem with the real radio input stretched invisibly over it. The checked option fills: Going in `--ok`, Not going in `--bad` (with `--on-ok` / `--on-bad` text), and the cleared "—" option in `--bg` with `--ink` text. Elsewhere the default checked fill is `--fill`. Its outer border is `--field-line`. Keyboard focus draws the 3px ring inset (offset -3px) on the option: `--focus` on an unchecked option, and the option's own text colour (`currentColor`, 5.7:1 or better on every fill) on a checked one, where `--focus` would vanish into the fill.
+A radiogroup drawn as one 8px-cornered outlined control with hairline dividers; each option is at least 3rem by 2.75rem with the real radio input stretched invisibly over it. The checked option fills by its class, all in `leader.css`: `.c-going` in `--ok`, `.c-notGoing` in `--bad` (with `--on-ok` / `--on-bad` text), and `.c-clear` (the cleared "—") in `--bg` with `--ink` text. An option with no class fills `--fill`. Its outer border is `--field-line`. Keyboard focus draws the 3px ring inset (offset -3px) on the option: `--focus` on an unchecked option, and the option's own text colour (`currentColor`, 5.7:1 or better on every fill) on a checked one, where `--focus` would vanish into the fill.
 
 ### Leader Pages
 
 - **Event page order:** title (struck through with a Cancelled pill when cancelled), date and location, the Going / Not going / No answer counts, the RSVP list, then the actions row (Edit, Cancel / Uncancel Event, Delete Event with its reason or confirm) below the list. Status first, actions last. While editing, the form replaces the actions row's place under the title.
 - **Scout page Events rows:** same shape as the other lists: Event name link in `.name`, dates in `.meta`, and the Scout's answer as a pill (Going `ok`, Not going `bad`, No answer plain muted).
 - **Tonight "Find a Scout":** a search field sits above the Not checked in list so a Leader can narrow it by name.
+- **Access tab:** three groups (Waiting, Parents, Leaders), each a section heading over one list card. A Parent's row shows their linked Scouts as a body-text line under the name. Link Scouts / Edit Scouts opens the Scout picker in the row: a `--line`-bordered fieldset with a small bold muted legend, one 2.75rem checkbox row per Scout in body text and `--ink` (not the stacked form-label style), then Save and Cancel.
+- **Parent screen:** the Leader world without the tab bar. The shell bar carries "Troop 813 HQ" and a plain outlined Sign out button at the end. Under the "RSVPs" title, each linked active Scout is a section heading over one list card with a row per open Event: name, dates, and the segmented switch at the row's end. The switch is the Event page's, in the same answer colours, with no "—" option (Parents can't clear an answer). On an Event that asks for the Stay, its segments read Overnight / Day (or Saturday) / Not going; each radio's `aria-label` keeps the full answer ("Going overnight").
 
 ### Shared Vocabulary And Specificity
 

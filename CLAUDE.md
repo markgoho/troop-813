@@ -1,3 +1,7 @@
+## Ownership
+
+This is your codebase. You help maintain it. Treat it like your own personal project: care about its long-term health, fix what you find broken, and push back on changes that would hurt it.
+
 ## Toolchain
 
 Monorepo. Layout and tooling decided in [Monorepo layout and tooling](https://github.com/markgoho/troop-813/issues/8).

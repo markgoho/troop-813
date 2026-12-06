@@ -84,9 +84,14 @@ func TestPromotionAndDemotionTakeEffectOnTheNextRequest(t *testing.T) {
 	if s, _ := setRole(t, env, admin, "u-quinn", contract.RoleLeader); s != http.StatusNoContent {
 		t.Fatalf("promote: %d", s)
 	}
+	// Promotion signs Quinn out (TestPromotionReplacesAPasswordAndSignsSessionsOut),
+	// so sign in again, a second later than the whole-second revocation time.
+	time.Sleep(1100 * time.Millisecond)
+	quinn = env.IDToken(t, "u-quinn", nil)
 	if r := roleOf(t, env, quinn); r != contract.RoleLeader {
 		t.Fatalf("after promotion: %q", r)
 	}
+	// Demotion doesn't sign out: the same session sees it on its next request.
 	if s, _ := setRole(t, env, admin, "u-quinn", contract.RoleParent); s != http.StatusNoContent {
 		t.Fatalf("demote: %d", s)
 	}

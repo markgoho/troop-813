@@ -1,6 +1,6 @@
 # Roles and the Kiosk session: Firestore roles, Google unlock, Leader menu on the phone
 
-Status: accepted (2026-11-08). Decided in [Leader auth and Kiosk session model](https://github.com/markgoho/troop-813/issues/6). Builds on [ADR 0001](0001-stack-and-hosting.md). Amended 2026-11-08 by [Data model for Roster, Meetings, Events, Attendance, RSVPs](https://github.com/markgoho/troop-813/issues/7): no End Meeting; time and idle expiry with phone Wake; the Kiosk can mark a Scout not found. Amended 2026-11-30 by [ADR 0006](0006-kiosk-on-a-stand.md): the tablet stays on a stand; the Kiosk no longer marks Scouts not found.
+Status: accepted (2026-11-08). Decided in [Leader auth and Kiosk session model](https://github.com/markgoho/troop-813/issues/6). Builds on [ADR 0001](0001-stack-and-hosting.md). Amended 2026-11-08 by [Data model for Roster, Meetings, Events, Attendance, RSVPs](https://github.com/markgoho/troop-813/issues/7): no End Meeting; time and idle expiry with phone Wake; the Kiosk can mark a Scout not found. Amended 2026-11-30 by [ADR 0006](0006-kiosk-on-a-stand.md): the tablet stays on a stand; the Kiosk no longer marks Scouts not found. Amended 2026-12-06 by [ADR 0007](0007-parent-access.md): Parents are Admin-linked to their Scouts and RSVP for them; unlinked sign-ins are Waiting.
 
 ## Context
 

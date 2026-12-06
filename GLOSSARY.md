@@ -17,8 +17,12 @@ The one Leader who grants Leader access, starts Meetings and unlocks the Meeting
 _Avoid_: Super admin, owner
 
 **Parent**:
-An adult who signs in but isn't a Leader.
-_Avoid_: Guardian, user
+An adult the Admin has linked to one or more of their Scouts. A Parent RSVPs for their own Scouts.
+_Avoid_: Guardian, user, linked Parent
+
+**Waiting**:
+An adult who has signed in but is neither a Leader nor a Parent yet, until the Admin links them to a Scout, makes them a Leader, or dismisses them.
+_Avoid_: Pending, unlinked Parent
 
 **Roster**:
 The list of current Scouts, by first and last name.
@@ -48,7 +52,7 @@ _Avoid_: Registration, sign-up
 ## Meeting Kiosk
 
 **HQ**:
-The troop's sign-in app. It holds the Meeting Kiosk and the Leader screens, and later the Parent screens.
+The troop's sign-in app. It holds the Meeting Kiosk, the Leader screens and the Parent screen.
 _Avoid_: Portal, the app, the kiosk app
 
 **Meeting Kiosk**:

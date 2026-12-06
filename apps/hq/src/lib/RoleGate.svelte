@@ -6,6 +6,7 @@
   import type { Snippet } from "svelte";
   import type { Api } from "./api";
   import Logo from "./Logo.svelte";
+  import SignIn from "./SignIn.svelte";
   import type { Me } from "./contract.gen";
   import type { Session, SignedInUser } from "./session";
 
@@ -43,7 +44,7 @@
 {#snippet notice()}
   <p class="notice">
     Troop 813 uses this to record Scout names, Meeting attendance and Event
-    RSVPs. Leaders only.
+    RSVPs. Leaders see everything; Parents see their own Scouts' RSVPs.
   </p>
 {/snippet}
 
@@ -59,9 +60,7 @@
   <main class="gate">
     <Logo size="10rem" />
     <h1>Troop 813 HQ</h1>
-    <button type="button" class="primary" onclick={() => void session.signIn()}>
-      Sign in with Google
-    </button>
+    <SignIn {session} />
     {@render notice()}
   </main>
 {:else}
@@ -120,11 +119,6 @@
     border-radius: var(--radius-sm);
     background: var(--surface);
     font-weight: 700;
-  }
-  .primary {
-    background: var(--fill);
-    border-color: var(--fill);
-    color: var(--fill-ink);
   }
   .quiet {
     border-color: transparent;

@@ -55,6 +55,43 @@ func TestFirstSignInCreatesAParentUser(t *testing.T) {
 	}
 }
 
+func TestFirstEmailLinkSignInCreatesAParentWithNoName(t *testing.T) {
+	t.Parallel()
+	env := testenv.Setup(t)
+	uid, token := env.EmailLinkToken(t, "jordan.fictional@example.com")
+
+	status, me, _ := getMe(t, env, token)
+
+	if status != http.StatusOK || me != (contract.Me{UID: uid, Role: contract.RoleParent}) {
+		t.Fatalf("GET /api/me = %d %+v, want 200 {%s parent}", status, me, uid)
+	}
+	got, ok := env.User(t, uid)
+	if !ok {
+		t.Fatalf("users/%s was not created", uid)
+	}
+	if got.Email != "jordan.fictional@example.com" || got.DisplayName != "" || got.Role != contract.RoleParent {
+		t.Fatalf("users/%s = %+v, want the email, no name, role parent", uid, got)
+	}
+}
+
+// Email-link sign-in needs Identity Platform's email provider, which also
+// lets anyone sign up with a password through the public API. That account
+// has an unverified email; it must not reach the API or the Waiting list.
+func TestAnUnverifiedPasswordSignInIsUnauthenticated(t *testing.T) {
+	t.Parallel()
+	env := testenv.Setup(t)
+	uid, token := env.PasswordToken(t, "jordan.fictional@example.com")
+
+	status, _, code := getMe(t, env, token)
+
+	if status != http.StatusUnauthorized || code != contract.ErrorCodeUnauthenticated {
+		t.Fatalf("GET /api/me = %d %q, want 401 unauthenticated", status, code)
+	}
+	if _, ok := env.User(t, uid); ok {
+		t.Fatal("an unverified password sign-in created a users doc")
+	}
+}
+
 func TestLaterSignInsKeepTheRole(t *testing.T) {
 	t.Parallel()
 	env := testenv.Setup(t)

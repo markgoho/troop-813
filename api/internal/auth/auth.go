@@ -8,7 +8,8 @@
 //     time (users/{uid} is then created with role parent).
 //   - Kiosk{SessionID, MeetingID}: a Kiosk custom-token sign-in whose
 //     kioskSessions doc is still valid (see Authenticator.kiosk).
-//   - rejected (router.ErrUnauthenticated): no token, an invalid one, or a
+//   - rejected (router.ErrUnauthenticated): no token, an invalid one, a
+//     password sign-in with an unverified email (see Authenticate), or a
 //     Kiosk session that is replaced, past 22:00 (session_expired) or idle
 //     30 min (session_asleep).
 //
@@ -110,6 +111,15 @@ func (a *Authenticator) Authenticate(r *http.Request) (router.Caller, error) {
 	tok, err := a.auth.VerifyIDToken(ctx, raw)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", router.ErrUnauthenticated, err)
+	}
+	// Email-link sign-in (ADR 0007) needs Identity Platform's email provider,
+	// which also lets anyone sign up with a password through the public API.
+	// Both give sign_in_provider "password"; only an email link verifies the
+	// email. An unverified one never reaches the API or the Waiting list. A
+	// password set before the owner's first link sign-in survives it (same
+	// uid, now verified), so linking a Parent replaces any password (#36).
+	if verified, _ := tok.Claims["email_verified"].(bool); tok.Firebase.SignInProvider == "password" && !verified {
+		return nil, fmt.Errorf("%w: password sign-in with an unverified email", router.ErrUnauthenticated)
 	}
 	if role, _ := tok.Claims["role"].(string); role == KioskRole {
 		return a.kiosk(ctx, tok)

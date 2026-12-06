@@ -9,15 +9,20 @@
 //     when set (only by `bun run dev`), point the SDK at the emulators.
 // authDomain is always the app's own origin, so the redirect sign-in goes
 // through Hosting's /__/auth/handler on the same site (no third-party cookies).
+import { goto } from "$app/navigation";
+import { resolve } from "$app/paths";
 import { type FirebaseApp, initializeApp } from "firebase/app";
 import {
   type Auth,
   GoogleAuthProvider,
   connectAuthEmulator,
   getAuth,
+  isSignInWithEmailLink,
   type User,
   onAuthStateChanged,
+  sendSignInLinkToEmail,
   signInWithCustomToken,
+  signInWithEmailLink,
   signInWithRedirect,
   signOut,
 } from "firebase/auth";
@@ -196,7 +201,10 @@ async function signedInUser(u: User): Promise<SignedInUser> {
   return { uid: u.uid };
 }
 
-/** The real Session: Google sign-in by redirect, or a Kiosk custom token. */
+/** Where sendSignInLink remembers the address, for opening the link on this device. */
+const SIGN_IN_EMAIL = "hq.signInEmail";
+
+/** The real Session: Google sign-in by redirect, an email link, or a Kiosk custom token. */
 export function firebaseSession(): Session {
   const a = firebaseAuth();
   return {
@@ -219,6 +227,31 @@ export function firebaseSession(): Session {
       });
     },
     signIn: () => signInWithRedirect(a, new GoogleAuthProvider()),
+    sendSignInLink: async (email) => {
+      // The link opens HQ's root, where RoleGate finishes it.
+      await sendSignInLinkToEmail(a, email, {
+        url: `${location.origin}/`,
+        handleCodeInApp: true,
+      });
+      localStorage.setItem(SIGN_IN_EMAIL, email);
+    },
+    signInLink: () =>
+      isSignInWithEmailLink(a, location.href)
+        ? { email: localStorage.getItem(SIGN_IN_EMAIL) }
+        : null,
+    completeSignInLink: async (email) => {
+      const link = location.href;
+      // Out of the URL first, so a reload or a failure never retries it.
+      // SvelteKit's router must be up: call this after mount.
+      // Links always open the root (sendSignInLink's url).
+      void goto(resolve("/(leader)"), {
+        replace: true,
+        shallow: true,
+        state: {},
+      });
+      await signInWithEmailLink(a, email, link);
+      localStorage.removeItem(SIGN_IN_EMAIL);
+    },
     signInWithToken: async (token) => {
       await signInWithCustomToken(a, token);
     },

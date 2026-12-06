@@ -148,10 +148,6 @@ func (e *Env) Request(t testing.TB, method, path, token string, body any) *http.
 // as real. Use it for Leader, Admin and Parent callers (whose role lives in
 // users/{uid}, which the test writes itself) and for Kiosk tokens
 // (claims role, kioskSessionId, meetingId).
-//
-// The emulator maps API-key requests to its default project, so this signs
-// in as the emulator's "owner" admin with targetProjectId to land the user
-// in this Env's own project.
 func (e *Env) IDToken(t testing.TB, uid string, claims map[string]any) string {
 	t.Helper()
 	ctx := context.Background()
@@ -166,13 +162,77 @@ func (e *Env) IDToken(t testing.TB, uid string, claims map[string]any) string {
 // returns) for an ID token, as the tablet does.
 func (e *Env) SignInWithCustomToken(t testing.TB, custom string) string {
 	t.Helper()
-	ctx := context.Background()
-	reqBody, err := json.Marshal(map[string]any{"token": custom, "returnSecureToken": true, "targetProjectId": e.ProjectID})
+	var out struct {
+		IDToken string `json:"idToken"`
+	}
+	e.identityToolkit(t, "accounts:signInWithCustomToken", map[string]any{"token": custom, "returnSecureToken": true}, &out)
+	if out.IDToken == "" {
+		t.Fatal("testenv: signInWithCustomToken: no idToken")
+	}
+	return out.IDToken
+}
+
+// EmailLinkToken signs email in by email link, as a Parent without a Google
+// account does: the Auth emulator sends the link (returned, not mailed) and
+// the link is completed. The user has no display name. No users/{uid} doc is
+// written. It returns the uid and the ID token.
+func (e *Env) EmailLinkToken(t testing.TB, email string) (uid, idToken string) {
+	t.Helper()
+	var link struct {
+		OOBCode string `json:"oobCode"`
+	}
+	e.identityToolkit(t, "accounts:sendOobCode", map[string]any{
+		"requestType": "EMAIL_SIGNIN", "email": email, "continueUrl": "http://localhost/", "returnOobLink": true,
+	}, &link)
+	if link.OOBCode == "" {
+		t.Fatal("testenv: sendOobCode: no oobCode")
+	}
+	var out struct {
+		LocalID string `json:"localId"`
+		IDToken string `json:"idToken"`
+	}
+	e.identityToolkit(t, "accounts:signInWithEmailLink", map[string]any{"email": email, "oobCode": link.OOBCode}, &out)
+	if out.IDToken == "" {
+		t.Fatal("testenv: signInWithEmailLink: no idToken")
+	}
+	return out.LocalID, out.IDToken
+}
+
+// PasswordToken signs up email with a password through the public REST API,
+// as anyone holding HQ's web API key could. The email is unverified. It
+// returns the uid and the ID token.
+func (e *Env) PasswordToken(t testing.TB, email string) (uid, idToken string) {
+	t.Helper()
+	const password = "not-a-real-password"
+	var created struct {
+		LocalID string `json:"localId"`
+	}
+	e.identityToolkit(t, "accounts:signUp", map[string]any{"email": email, "password": password}, &created)
+	var out struct {
+		IDToken string `json:"idToken"`
+	}
+	e.identityToolkit(t, "accounts:signInWithPassword", map[string]any{"email": email, "password": password, "returnSecureToken": true}, &out)
+	if out.IDToken == "" {
+		t.Fatal("testenv: signInWithPassword: no idToken")
+	}
+	return created.LocalID, out.IDToken
+}
+
+// identityToolkit POSTs body to the Auth emulator's Identity Toolkit method
+// and decodes the 200 response into out.
+//
+// The emulator maps API-key requests to its default project, so this calls
+// as the emulator's "owner" admin with targetProjectId to land the user in
+// this Env's own project.
+func (e *Env) identityToolkit(t testing.TB, method string, body map[string]any, out any) {
+	t.Helper()
+	body["targetProjectId"] = e.ProjectID
+	reqBody, err := json.Marshal(body)
 	if err != nil {
 		t.Fatalf("testenv: marshal: %v", err)
 	}
-	url := fmt.Sprintf("http://%s/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken", e.authHost)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(reqBody))
+	url := fmt.Sprintf("http://%s/identitytoolkit.googleapis.com/v1/%s", e.authHost, method)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, bytes.NewReader(reqBody))
 	if err != nil {
 		t.Fatalf("testenv: new request: %v", err)
 	}
@@ -180,20 +240,16 @@ func (e *Env) SignInWithCustomToken(t testing.TB, custom string) string {
 	req.Header.Set("Authorization", "Bearer owner")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatalf("testenv: signInWithCustomToken: %v", err)
+		t.Fatalf("testenv: %s: %v", method, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("testenv: signInWithCustomToken: %d %s", resp.StatusCode, raw)
+		t.Fatalf("testenv: %s: %d %s", method, resp.StatusCode, raw)
 	}
-	var out struct {
-		IDToken string `json:"idToken"`
+	if err := json.Unmarshal(raw, out); err != nil {
+		t.Fatalf("testenv: %s: decode %s: %v", method, raw, err)
 	}
-	if err := json.Unmarshal(raw, &out); err != nil || out.IDToken == "" {
-		t.Fatalf("testenv: signInWithCustomToken: no idToken in %s", raw)
-	}
-	return out.IDToken
 }
 
 // GoogleToken creates an Auth user with an email and display name, as a

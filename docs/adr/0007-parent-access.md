@@ -9,6 +9,7 @@ Parents want to RSVP for their Scouts from home, and many have no Google account
 ## Decision
 
 - **Sign-in:** Parents sign in with an email link (Identity Platform) or with Google. Identity Platform keeps one account per email, so either method gives the same uid. Leaders keep Google.
+- **Passwords:** Identity Platform has no links-only switch. The email provider also allows password sign-up through the public API, and its tokens look the same as an email link's (`sign_in_provider: "password"`). Go refuses a password token with an unverified email. A password set in someone's name before their first link sign-in survives it, so linking a Parent replaces the account's password with a random one and revokes its sessions.
 - **Only the Admin links.** `scoutIds: string[]` on `users/{uid}`, written only by Go, from a Waiting or Parent row on the Access tab. Links are many-to-many (siblings, two Parents per Scout). Parents never link themselves. Leaders get no links; a Leader demoted to Parent keeps any links they had.
 - **Waiting** is a signed-in `role: parent` user with no links. That row is the Admin's one queue: link Scouts, make them a Leader, or Dismiss. Dismiss applies only to Waiting rows; linking clears it. Removing a Parent's last link returns them to Waiting. That is the only way to cut off a Parent.
 - **Scout lifecycle:** a deactivated Scout keeps its links but leaves the Parent screen. Anonymizing or deleting a Scout removes it from every `scoutIds`.

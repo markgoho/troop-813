@@ -206,14 +206,20 @@
       <form class="picker" onsubmit={(e) => void savePicker(e, u)}>
         <fieldset bind:this={picker}>
           <legend>Scouts for {who(u)}</legend>
-          {#each options(u) as s (s.id)}
-            <label>
-              <input type="checkbox" value={s.id} bind:group={picked} />
-              {scoutLabel(s.id)}
-            </label>
+          {#if $scouts.state === "loading"}
+            <p role="status">Loading Scouts…</p>
+          {:else if $scouts.state === "error"}
+            <p role="alert">Couldn't load the Roster. Reload and try again.</p>
           {:else}
-            <p>No active Scouts on the Roster.</p>
-          {/each}
+            {#each options(u) as s (s.id)}
+              <label>
+                <input type="checkbox" value={s.id} bind:group={picked} />
+                {scoutLabel(s.id)}
+              </label>
+            {:else}
+              <p>No active Scouts on the Roster.</p>
+            {/each}
+          {/if}
           {#if pickFailed}
             <p role="alert">Couldn't save {who(u)}'s Scouts. Try again.</p>
           {/if}

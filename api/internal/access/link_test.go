@@ -207,7 +207,10 @@ func TestFirstLinkReplacesAPasswordAndSignsSessionsOut(t *testing.T) {
 			t.Errorf("%s ID token from before linking: /api/me = %d, want 401", name, s)
 		}
 	}
-	// The Parent signs in again by email link and gets in.
+	// The Parent signs in again by email link and gets in. (A second later:
+	// in emulator mode the SDK also checks iat against the emulator's
+	// millisecond revocation time.)
+	time.Sleep(time.Second)
 	_, fresh := env.EmailLinkToken(t, email)
 	if s := me(t, env, fresh); s != http.StatusOK {
 		t.Fatalf("new sign-in after linking: /api/me = %d, want 200", s)

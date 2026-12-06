@@ -166,6 +166,22 @@ describe("AccessList", () => {
     expect(screen.getByText("No Parents yet.")).toBeVisible();
   });
 
+  test("the picker waits for the Roster instead of saying it's empty", async () => {
+    const live = fakeLive();
+    render(AccessList, { api: fakeApi(), live, myUid: "u-admin" });
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Link Scouts: Blake Fictional",
+      }),
+    );
+    expect(screen.getByText("Loading Scouts…")).toBeVisible();
+    expect(screen.queryByText(/No active Scouts/)).not.toBeInTheDocument();
+    live.scoutsStore.set(ready([scout("s-avery", "Avery", "Quill")]));
+    expect(
+      await screen.findByRole("checkbox", { name: "Avery Quill" }),
+    ).toBeInTheDocument();
+  });
+
   test("Cancel closes the picker without saving", async () => {
     const api = setup();
     await screen.findByText("Blake Fictional");

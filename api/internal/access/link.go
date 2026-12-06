@@ -138,6 +138,7 @@ func (h Handlers) signOut(ctx context.Context, uid string) (*time.Time, error) {
 	if err != nil {
 		return nil, fmt.Errorf("access: get user %s: %w", uid, err)
 	}
-	at := time.UnixMilli(rec.TokensValidAfterMillis).UTC()
+	// Whole seconds, like auth_time: a sign-in in the same second stays valid.
+	at := time.Unix(rec.TokensValidAfterMillis/1000, 0).UTC()
 	return &at, nil
 }

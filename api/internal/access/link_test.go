@@ -222,6 +222,33 @@ func TestFirstLinkReplacesAPasswordAndSignsSessionsOut(t *testing.T) {
 	}
 }
 
+// Making a Waiting adult a Leader gives the account access too, so it also
+// replaces a planted password and signs old sessions out.
+func TestPromotionReplacesAPasswordAndSignsSessionsOut(t *testing.T) {
+	t.Parallel()
+	env := testenv.Setup(t)
+	admin := env.RoleToken(t, "u-admin", contract.RoleAdmin)
+	const email = "lee.fictional@example.com"
+	uid, _ := env.PasswordToken(t, email)
+	env.EmailLinkToken(t, email)
+	hijacked := env.PasswordSignIn(t, email, testenv.SignUpPassword)
+	if s := me(t, env, hijacked.IDToken); s != http.StatusOK {
+		t.Fatalf("setup: planted session /api/me = %d, want 200", s)
+	}
+	time.Sleep(1100 * time.Millisecond)
+
+	if s, code := setRole(t, env, admin, uid, contract.RoleLeader); s != http.StatusNoContent {
+		t.Fatalf("make Leader = %d %q", s, code)
+	}
+
+	if r := env.PasswordSignIn(t, email, testenv.SignUpPassword); r.Status == http.StatusOK {
+		t.Fatal("the planted password still signs in after promotion")
+	}
+	if s, refreshed := env.Refresh(t, hijacked.RefreshToken); s == http.StatusOK && me(t, env, refreshed) != http.StatusUnauthorized {
+		t.Error("an ID token refreshed from before promotion still reaches the API")
+	}
+}
+
 func me(t *testing.T, env *testenv.Env, token string) int {
 	t.Helper()
 	resp := env.Request(t, http.MethodGet, "/api/me", token, nil)

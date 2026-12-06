@@ -4,7 +4,7 @@
   // the Leader screens (children). The role comes from Go (GET /api/me) on
   // every load, never from the client.
   import type { Snippet } from "svelte";
-  import type { Api } from "./api";
+  import { ApiError, type Api } from "./api";
   import Logo from "./Logo.svelte";
   import SignIn from "./SignIn.svelte";
   import type { Me } from "./contract.gen";
@@ -39,6 +39,15 @@
 
   // A Kiosk token never asks /api/me (it would be refused: Kiosk isn't a Leader).
   const me = $derived(user && !user.kiosk ? api.me() : null);
+  // Go refuses the session (the Admin's first link or promotion signed it
+  // out, ADR 0007): sign out here too, so the sign-in page shows.
+  $effect(() => {
+    me?.catch((err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) {
+        void session.signOut();
+      }
+    });
+  });
 </script>
 
 {#snippet notice()}

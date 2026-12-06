@@ -65,7 +65,8 @@ var (
 
 // SetRole is PUT /api/users/{uid}/role: Parent↔Leader. Never touches an
 // Admin's row (so the Admin can't lock themselves out) and never sets admin.
-// auth reads the role on every request, so the change applies on the next one.
+// auth reads the role on every request, so the change applies on the next
+// one. Promotion signs the account out first (ADR 0007).
 func (h Handlers) SetRole(w http.ResponseWriter, r *http.Request) {
 	var body contract.SetRole
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil ||
@@ -79,19 +80,32 @@ func (h Handlers) SetRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ref := h.FS.Collection(auth.Users).Doc(uid)
-	err := h.FS.RunTransaction(r.Context(), func(_ context.Context, tx *firestore.Transaction) error {
-		snap, err := tx.Get(ref)
-		if err != nil {
-			return err
-		}
-		if role, _ := snap.DataAt("role"); role == string(contract.RoleAdmin) {
-			return errFixed
-		}
-		return tx.Update(ref, []firestore.Update{
-			{Path: "role", Value: body.Role},
-			{Path: "dismissed", Value: firestore.Delete},
+	// Becoming a Leader gives the account access, like a first link: replace
+	// any planted password and sign old sessions out (see SetScouts).
+	var validAfter *time.Time
+	before, err := readUser(r.Context(), ref)
+	if err == nil && before.Role == contract.RoleParent && body.Role == contract.RoleLeader {
+		validAfter, err = h.signOut(r.Context(), uid)
+	}
+	if err == nil {
+		err = h.FS.RunTransaction(r.Context(), func(_ context.Context, tx *firestore.Transaction) error {
+			snap, err := tx.Get(ref)
+			if err != nil {
+				return err
+			}
+			if role, _ := snap.DataAt("role"); role == string(contract.RoleAdmin) {
+				return errFixed
+			}
+			updates := []firestore.Update{
+				{Path: "role", Value: body.Role},
+				{Path: "dismissed", Value: firestore.Delete},
+			}
+			if validAfter != nil {
+				updates = append(updates, firestore.Update{Path: "tokensValidAfter", Value: *validAfter})
+			}
+			return tx.Update(ref, updates)
 		})
-	})
+	}
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
@@ -100,7 +114,7 @@ func (h Handlers) SetRole(w http.ResponseWriter, r *http.Request) {
 	case status.Code(err) == codes.NotFound:
 		router.WriteError(w, http.StatusNotFound, contract.ErrorCodeNotFound)
 	default:
-		router.WriteError(w, http.StatusInternalServerError, contract.ErrorCodeInternal)
+		router.InternalError(r.Context(), h.Logger, w, "set role failed", err)
 	}
 }
 

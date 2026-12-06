@@ -234,6 +234,21 @@ describe("RoleGate", () => {
     });
   }
 
+  test("a session the API refuses (signed out by the Admin's link) goes back to sign-in", async () => {
+    const session = fakeSession(signedIn);
+    renderGate(
+      session,
+      fakeApi(async () => {
+        throw new ApiError(401, { code: "unauthenticated" });
+      }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Email me a sign-in link" }),
+    ).toBeInTheDocument();
+    expect(session.signOut).toHaveBeenCalledOnce();
+  });
+
   test("when the API can't say who you are, says so and offers Sign out", async () => {
     renderGate(
       fakeSession(signedIn),

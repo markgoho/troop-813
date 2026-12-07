@@ -1,0 +1,1175 @@
+<!-- Page template for scripts/advancement. Placeholders: /*DATA*/null, /*WORDS*/null, {{REPORT_DATE}}, {{WORDS_DATE}}. Holds no Scout data. -->
+<title>Troop 813 Trail to Eagle</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+/>
+<style>
+  /* Layout: one working surface. Tabs switch between a scouts x ranks matrix, a per-requirement planner, and an Eagle-required badge grid; a scout's full record opens in place. */
+  :root {
+    --bg: #f4f6f1;
+    --surface: #ffffff;
+    --ink: #1a231d;
+    --ink2: #4c594f;
+    --muted: #7b877d;
+    --line: #dde2d9;
+    --track: #e3e8de;
+    --done: #2f6b45;
+    --done-soft: #d9eadc;
+    --done-ink: #1d4a2e;
+    --pend: #c28a1a;
+    --pend-soft: #f6e8c4;
+    --pend-ink: #6d4a05;
+    --accent: #2f6b45;
+    --hover: #ecf0e8;
+    --display: "Space Grotesk","Inter",system-ui,sans-serif;
+    --body: "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121713;
+      --surface: #1a211c;
+      --ink: #e8ede7;
+      --ink2: #b4beb4;
+      --muted: #869187;
+      --line: #2c362e;
+      --track: #2a342c;
+      --done: #5fae78;
+      --done-soft: #23402d;
+      --done-ink: #bfe3c9;
+      --pend: #e0ae45;
+      --pend-soft: #453611;
+      --pend-ink: #f1d48d;
+      --accent: #6dbb86;
+      --hover: #212a23;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121713;
+    --surface: #1a211c;
+    --ink: #e8ede7;
+    --ink2: #b4beb4;
+    --muted: #869187;
+    --line: #2c362e;
+    --track: #2a342c;
+    --done: #5fae78;
+    --done-soft: #23402d;
+    --done-ink: #bfe3c9;
+    --pend: #e0ae45;
+    --pend-soft: #453611;
+    --pend-ink: #f1d48d;
+    --accent: #6dbb86;
+    --hover: #212a23;
+    color-scheme: dark;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 14px;
+    line-height: 1.45;
+    padding-block: 24px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  h1 {
+    font-family: var(--display);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  h2 {
+    font-family: var(--display);
+    font-size: 19px;
+    font-weight: 600;
+    margin: 0;
+  }
+  h3 {
+    font-family: var(--display);
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+  }
+  .sub {
+    color: var(--ink2);
+    margin: 4px 0 0;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  button,
+  select,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .tabs button {
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 8px 12px;
+    margin-bottom: -1px;
+    cursor: pointer;
+    color: var(--ink2);
+    font-weight: 500;
+  }
+  .tabs button[aria-selected="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--accent);
+  }
+  .bar {
+    display: flex;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .bar label {
+    color: var(--ink2);
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  select {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 8px;
+  }
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .seg button {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 10px;
+    cursor: pointer;
+    color: var(--ink2);
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--done);
+    border-color: var(--done);
+    color: var(--surface);
+    font-weight: 600;
+  }
+  .legend {
+    display: flex;
+    gap: 6px 14px;
+    flex-wrap: wrap;
+    color: var(--ink2);
+    font-size: 12.5px;
+    margin-left: auto;
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sw {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .sw.d {
+    background: var(--done);
+  }
+  .sw.p {
+    background: var(--pend);
+  }
+  .sw.t {
+    background: var(--track);
+  }
+  /* rank ladder summary */
+  .ladder {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .ladder div {
+    background: var(--surface);
+    padding: 8px 10px;
+    min-width: 0;
+  }
+  .ladder div:first-child {
+    border-radius: 8px 0 0 8px;
+  }
+  .ladder div:last-child {
+    border-radius: 0 8px 8px 0;
+  }
+  .ladder b {
+    font-family: var(--display);
+    font-size: 20px;
+    display: block;
+  }
+  .ladder small {
+    color: var(--ink2);
+    font-size: 12px;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (max-width: 640px) {
+    .ladder {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .ladder div {
+      border-radius: 0 !important;
+    }
+  }
+  .scroll {
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  th,
+  td {
+    padding: 7px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  th {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink2);
+    background: var(--surface);
+  }
+  th button {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink2);
+  }
+  th button[data-on] {
+    color: var(--ink);
+  }
+  .matrix tbody tr {
+    cursor: pointer;
+  }
+  .matrix tbody tr:hover td {
+    background: var(--hover);
+  }
+  .matrix td:first-child,
+  .matrix th:first-child,
+  .grid td:first-child,
+  .grid th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+    z-index: 1;
+  }
+  .matrix tbody tr:hover td:first-child {
+    background: var(--hover);
+  }
+  .name {
+    font-weight: 600;
+  }
+  .name a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .name a:hover {
+    text-decoration: underline;
+  }
+  .pos {
+    display: block;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .cell {
+    min-width: 78px;
+  }
+  .meter {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--track);
+    display: flex;
+    overflow: hidden;
+    gap: 0;
+  }
+  .meter i {
+    display: block;
+    height: 100%;
+    background: var(--done);
+  }
+  .meter i.p {
+    background: var(--pend);
+    margin-left: 2px;
+  }
+  .cell small {
+    font-size: 11.5px;
+    color: var(--ink2);
+    display: block;
+    margin-top: 3px;
+  }
+  .earned {
+    background: var(--done-soft);
+    color: var(--done-ink);
+    border-radius: 5px;
+    padding: 3px 7px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-block;
+  }
+  .zero small {
+    color: var(--muted);
+  }
+  .chip {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--track);
+    color: var(--ink2);
+  }
+  .chip.go {
+    background: var(--done-soft);
+    color: var(--done-ink);
+  }
+  .chip.pend {
+    background: var(--pend-soft);
+    color: var(--pend-ink);
+  }
+  .next small {
+    display: block;
+    color: var(--ink2);
+    font-size: 12px;
+  }
+  /* requirements */
+  .reqlist {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .req {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 220px) 120px minmax(0, 1fr);
+    gap: 4px 12px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    align-items: start;
+  }
+  .req:last-child {
+    border-bottom: 0;
+  }
+  .req .id {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .req .who {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .req .who a {
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .req .who a:hover {
+    filter: brightness(0.95);
+  }
+  .req .all {
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  @media (max-width: 720px) {
+    .req {
+      grid-template-columns: 34px minmax(0, 1fr) 96px;
+    }
+    .req .who,
+    .req .all {
+      grid-column: 2 / -1;
+    }
+  }
+  /* badge grid */
+  .grid th.v {
+    height: 128px;
+    vertical-align: bottom;
+    padding: 6px 4px;
+  }
+  .grid th.v span {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .grid td.b {
+    text-align: center;
+    padding: 4px;
+  }
+  .dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 24px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--track);
+    color: var(--muted);
+  }
+  .dot.d {
+    background: var(--done);
+    color: var(--surface);
+  }
+  .dot.p {
+    background: var(--pend-soft);
+    color: var(--pend-ink);
+  }
+  .dot.w {
+    background: var(--done-soft);
+    color: var(--done-ink);
+  }
+  .dot.na {
+    background: none;
+  }
+  /* scout detail */
+  .back {
+    background: none;
+    border: 0;
+    color: var(--accent);
+    cursor: pointer;
+    padding: 0;
+    font-weight: 600;
+    align-self: flex-start;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    color: var(--ink2);
+  }
+  .facts b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .trail {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .trail .cell {
+    min-width: 0;
+  }
+  .trail h4 {
+    margin: 0 0 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (max-width: 640px) {
+    .trail {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 820px) {
+    .cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  summary {
+    cursor: pointer;
+    padding: 10px 12px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  summary h3 {
+    margin-right: auto;
+  }
+  .rows {
+    border-top: 1px solid var(--line);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .row:last-child {
+    border-bottom: 0;
+  }
+  .row .id {
+    color: var(--muted);
+  }
+  .row.done .lab {
+    color: var(--ink2);
+  }
+  .row.parent .lab {
+    font-weight: 600;
+  }
+  .row .st {
+    color: var(--ink2);
+    font-size: 12.5px;
+  }
+  .row.todo .st {
+    color: var(--muted);
+  }
+  .tick {
+    color: var(--done);
+    font-weight: 700;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .blist {
+    display: flex;
+    flex-direction: column;
+  }
+  .blist div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .blist div:last-child {
+    border-bottom: 0;
+  }
+  .blist span:last-child {
+    color: var(--ink2);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .note {
+    color: var(--muted);
+    font-size: 12.5px;
+    max-width: 75ch;
+  }
+  .rq {
+    background: none;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+    font-weight: inherit;
+    text-decoration: underline dotted var(--muted);
+    text-underline-offset: 3px;
+  }
+  .rq:hover {
+    color: var(--accent);
+    text-decoration-style: solid;
+  }
+  #rq {
+    margin: 0 0 0 auto;
+    width: min(440px, 100%);
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    padding-block: calc(18px + env(safe-area-inset-top, 0px))
+      calc(24px + env(safe-area-inset-bottom, 0px));
+    padding-left: 20px;
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #rq::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+  #rq .top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    color: var(--ink2);
+    margin-bottom: 10px;
+  }
+  #rq .ctl {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  #rq .ctl:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  #rq .ctl:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  #rq p {
+    font-size: 15.5px;
+    line-height: 1.6;
+    margin: 12px 0;
+  }
+  #rq p.note {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  #rq .open {
+    display: inline-block;
+    background: var(--done);
+    color: var(--surface);
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 6px;
+    padding: 8px 14px;
+    margin: 6px 0 14px;
+  }
+  #rq .nav {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+  }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Troop 813 Trail to Eagle</h1>
+    <p class="sub">
+      Every scout's progress through the seven ranks, from the advancement
+      report dated {{REPORT_DATE}}.
+    </p>
+  </header>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-v="troop" id="tab-troop">All scouts</button>
+    <button role="tab" data-v="requirements" id="tab-requirements">
+      By requirement
+    </button>
+    <button role="tab" data-v="badges" id="tab-badges">
+      Eagle-required badges
+    </button>
+  </div>
+  <main id="view" class="stack" style="gap: 16px"></main>
+</div>
+<dialog id="rq" aria-labelledby="rq-title" closedby="any"></dialog>
+
+<script>
+  const D = /*DATA*/ null;
+  const R = D.ranks,
+    CAT = D.cat,
+    S = D.scouts;
+  const $ = (h) => {
+    const t = document.createElement("template");
+    t.innerHTML = h.trim();
+    return t.content;
+  };
+  const esc = (s) =>
+    String(s).replace(
+      /[&<>"]/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+    );
+  const MON = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  const fd = (d) =>
+    d ? `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}, ${d.slice(0, 4)}` : "";
+  const fm = (d) => (d ? `${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : "");
+  const store = {
+    get(k, f) {
+      try {
+        return localStorage.getItem(k) ?? f;
+      } catch {
+        return f;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem(k, v);
+      } catch {}
+    },
+  };
+
+  // ---------- Requirement wording (scouting.university) ----------
+  const SLUG = [
+    "scout",
+    "tenderfoot",
+    "second-class",
+    "first-class",
+    "star",
+    "life",
+    "eagle",
+  ];
+  const WORDS = /*WORDS*/ null;
+  const reqBtn = (k, id, lab) =>
+    `<button type="button" class="rq" data-rq="${k}:${id}">${esc(lab)}</button>`;
+  const reqUrl = (k, id) =>
+    `https://scouting.university/scouts-bsa/ranks/${SLUG[k]}/` +
+    (WORDS[k][id] ? `guide/req${id}/` : "requirements/");
+  const rq = document.getElementById("rq");
+  function showReq(k, id, recorded) {
+    const list = CAT[k].map((c) => c[0]),
+      at = list.indexOf(id),
+      w = WORDS[k][id];
+    const kids = w
+      ? []
+      : list.filter(
+          (x) =>
+            x !== id && x.startsWith(id.replace(".", "")) && /[a-z]$/.test(x),
+        );
+    const base = CAT[k][at][1],
+      lab = recorded || base;
+    const step = (n, t) =>
+      `<button type="button" class="ctl" id="rq-${n < 0 ? "prev" : "next"}" ${list[at + n] ? `data-go="${k}:${list[at + n]}"` : "disabled"}>${t}</button>`;
+    rq.innerHTML = `<div class="top"><span class="num">${R[k]} ${id.replace(".", "")}</span><button type="button" class="ctl" id="rq-close">Close</button></div>
+    <h2 id="rq-title">${esc(w ? w[0] : base)}</h2>
+    ${
+      w
+        ? w[1].map((p) => `<p>${esc(p)}</p>`).join("")
+        : kids
+            .filter((x) => WORDS[k][x])
+            .map(
+              (x) =>
+                `<p><b class="num">${x}</b> ${esc(WORDS[k][x][1].join(" "))}</p>`,
+            )
+            .join("")
+    }
+    ${lab !== base ? `<p class="note">This scout's record lists an older version of this requirement, "${esc(lab)}". The wording above is the current one.</p>` : ""}
+    <a class="open" href="${reqUrl(k, id)}" target="_blank" rel="noopener">${w ? "Open the full guide" : "See all " + R[k] + " requirements"} ↗</a>
+    <p class="note">Wording from scouting.university, copied {{WORDS_DATE}}. The link opens in a new tab.</p>
+    <div class="nav">${step(-1, "← Previous")}${step(1, "Next →")}</div>`;
+    if (!rq.open) rq.showModal();
+    rq.scrollTop = 0;
+  }
+  rq.addEventListener("click", (e) => {
+    const go = e.target.closest("[data-go]");
+    if (go) {
+      const back = go.id,
+        [k, id] = go.dataset.go.split(":");
+      showReq(+k, id);
+      const b = document.getElementById(back);
+      (b.disabled ? document.getElementById("rq-close") : b).focus();
+      return;
+    }
+    if (e.target.closest("#rq-close")) {
+      rq.close();
+      return;
+    }
+    if (e.target === rq) {
+      const r = rq.getBoundingClientRect();
+      if (e.clientX < r.left) rq.close();
+    } // backdrop, where closedby is unsupported
+  });
+  window.addEventListener("hashchange", () => {
+    if (rq.open) rq.close();
+  });
+  document.getElementById("view").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-rq]");
+    if (!b) return;
+    const [k, id] = b.dataset.rq.split(":");
+    showReq(+k, id, b.textContent);
+  });
+
+  // Derived per-scout stats
+  S.forEach((s, i) => {
+    s.i = i;
+    s.cur = -1;
+    s.r.forEach((r, k) => {
+      if (r.e) s.cur = k;
+    });
+    s.stat = s.r.map((r, k) => {
+      const ids = CAT[k]
+        .filter((c) => !c[2] && r.ids.includes(c[0]))
+        .map((c) => c[0]);
+      let done = 0,
+        pend = 0;
+      const left = [];
+      ids.forEach((id) => {
+        const v = r.q[id];
+        if (!v) left.push(id);
+        else if (v[0] === "*") {
+          pend++;
+          left.push(id);
+        } else done++;
+      });
+      const earned = k <= s.cur;
+      return {
+        total: ids.length,
+        done: earned ? ids.length : done,
+        pend: earned ? 0 : pend,
+        left: earned ? [] : left,
+        earned,
+        date: r.e,
+      };
+    });
+    s.next = Math.min(s.cur + 1, 6);
+    s.allDone = s.cur === 6;
+    const n = s.stat[s.next];
+    s.nextPct = s.allDone ? 1 : n.done / n.total;
+    const lab = (id) =>
+      s.r[s.next].l[id] || CAT[s.next].find((c) => c[0] === id)[1];
+    s.lab = lab;
+    s.onlyReview =
+      !s.allDone &&
+      n.left.length > 0 &&
+      n.left.every((id) => /conference|Board of review/i.test(lab(id)));
+    s.badgeCount = s.b.filter((b) => b[1] && !b[3]).length;
+  });
+
+  const rankName = (s) => (s.cur < 0 ? "No rank yet" : R[s.cur]);
+
+  function meterCell(st) {
+    if (st.earned)
+      return `<div class="cell"><span class="earned" title="${st.date ? "Earned " + fd(st.date) : "Earned"}">✓ ${st.date ? fm(st.date) : "Earned"}</span></div>`;
+    const w = (v) => ((100 * v) / st.total).toFixed(1);
+    const tip =
+      `${st.done} of ${st.total} signed off` +
+      (st.pend ? `, ${st.pend} waiting for leader approval` : "");
+    return `<div class="cell ${st.done + st.pend ? "" : "zero"}" title="${tip}"><div class="meter">${st.done ? `<i style="width:${w(st.done)}%"></i>` : ""}${st.pend ? `<i class="p" style="width:${w(st.pend)}%"></i>` : ""}</div><small class="num">${st.done}/${st.total}${st.pend ? ` · ${st.pend} pending` : ""}</small></div>`;
+  }
+  function nextChip(s) {
+    if (s.allDone) return '<span class="chip go">Eagle Scout</span>';
+    const n = s.stat[s.next];
+    if (s.onlyReview)
+      return `<span class="chip go">Ready for ${n.left.length === 2 ? "conference" : s.lab(n.left[0]).toLowerCase()}</span>`;
+    const left = n.left.length - n.pend;
+    if (left === 0 && n.pend)
+      return `<span class="chip pend">${n.pend} awaiting approval</span>`;
+    if (n.left.length <= 5)
+      return `<span class="chip go">${n.left.length} to go</span>`;
+    return `<span class="chip">${n.left.length} to go</span>`;
+  }
+  const legend = `<div class="legend"><span><i class="sw d"></i>Signed off</span><span><i class="sw p"></i>Waiting for leader approval</span><span><i class="sw t"></i>Not yet</span></div>`;
+
+  // ---------- All scouts ----------
+  let sortKey = store.get("sort", "rank");
+  function viewTroop() {
+    const counts = [-1, 0, 1, 2, 3, 4, 5, 6].map(
+      (k) => S.filter((s) => s.cur === k).length,
+    );
+    const rows = [...S].sort((a, b) =>
+      sortKey === "name"
+        ? a.i - b.i
+        : sortKey === "next"
+          ? b.nextPct - a.nextPct || b.cur - a.cur
+          : sortKey === "badges"
+            ? b.badgeCount - a.badgeCount
+            : b.cur - a.cur || b.nextPct - a.nextPct,
+    );
+    const th = (k, t) =>
+      `<button data-sort="${k}" ${sortKey === k ? "data-on" : ""}>${t}${sortKey === k ? " ↓" : ""}</button>`;
+    return $(`
+  <div class="ladder" aria-label="Scouts at each rank">${counts.map((c, i) => `<div><b class="num">${c}</b><small>${i ? R[i - 1] : "No rank yet"}</small></div>`).join("")}</div>
+  <div class="bar"><span class="note">Select a scout to open their full record. Sort with the column headings.</span>${legend}</div>
+  <div class="scroll"><table class="matrix">
+    <thead><tr><th>${th("name", "Scout")}</th><th>${th("rank", "Current rank")}</th><th>${th("next", "Next rank")}</th>${R.map((r) => `<th>${r}</th>`).join("")}<th>${th("badges", "Badges")}</th></tr></thead>
+    <tbody>${rows
+      .map(
+        (s) => `<tr data-scout="${s.i}">
+      <td class="name"><a href="#scout-${s.i}">${esc(s.n)}</a>${s.pos ? `<span class="pos">${esc(s.pos)}</span>` : ""}</td>
+      <td>${rankName(s)}</td>
+      <td class="next">${nextChip(s)}${s.allDone ? "" : `<small>${R[s.next]}</small>`}</td>
+      ${s.stat.map((st) => `<td>${meterCell(st)}</td>`).join("")}
+      <td class="num">${s.badgeCount}</td></tr>`,
+      )
+      .join("")}</tbody>
+  </table></div>
+  <p class="note">A rank shown as earned counts as complete even where the report leaves individual lines undated. Group headings such as Scout requirement 2 and 6 are left out of the counts because their parts are counted separately.</p>`);
+  }
+
+  // ---------- By requirement ----------
+  let reqRank = +store.get("reqRank", -1),
+    reqSort = store.get("reqSort", "order"),
+    reqStarted = store.get("reqStarted", "0") === "1";
+  if (reqRank < 0 || reqRank > 6) {
+    const c = R.map(
+      (_, k) => S.filter((s) => s.next === k && !s.allDone).length,
+    );
+    reqRank = c.indexOf(Math.max(...c));
+  }
+  function viewReq() {
+    const k = reqRank;
+    let cohort = S.filter((s) => !s.stat[k].earned);
+    const working = cohort.length;
+    if (reqStarted)
+      cohort = cohort.filter((s) => s.stat[k].done + s.stat[k].pend > 0);
+    let reqs = CAT[k]
+      .filter((c) => !c[2])
+      .map((c) => {
+        const has = cohort.filter((s) => s.r[k].ids.includes(c[0]));
+        const need = has.filter(
+          (s) => !s.r[k].q[c[0]] || s.r[k].q[c[0]][0] === "*",
+        );
+        return { id: c[0], lab: c[1], has, need };
+      });
+    if (reqSort === "need")
+      reqs = [...reqs].sort((a, b) => b.need.length - a.need.length);
+    const short = (s) => {
+      const p = s.n.split(" ");
+      return p[0] + " " + p[p.length - 1][0] + ".";
+    };
+    return $(`
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Rank">${R.map((r, i) => `<button data-rank="${i}" aria-pressed="${i === k}">${r}</button>`).join("")}</div>
+  </div>
+  <div class="bar">
+    <label for="req-sort">Order <select id="req-sort"><option value="order">Handbook order</option><option value="need" ${reqSort === "need" ? "selected" : ""}>Most scouts still need it</option></select></label>
+    <label for="req-started"><input type="checkbox" id="req-started" ${reqStarted ? "checked" : ""}> Only scouts who have started ${R[k]}</label>
+    ${legend}
+  </div>
+  <p class="note">${working} of ${S.length} scouts have not earned ${R[k]} yet${reqStarted ? `; ${cohort.length} of them have started it` : ""}. Each line lists who still needs that requirement. Amber names are done and waiting for leader approval. Select a requirement to read its full wording.</p>
+  ${
+    cohort.length
+      ? `<div class="reqlist">${reqs
+          .map((q) => {
+            const done = q.has.length - q.need.length,
+              tot = q.has.length || 1;
+            return `<div class="req"><span class="id num">${q.id}</span><span>${reqBtn(k, q.id, q.lab)}</span>
+      <div title="${done} of ${q.has.length} scouts have this signed off"><div class="meter"><i style="width:${((100 * done) / tot).toFixed(1)}%"></i></div><small class="num" style="color:var(--ink2);font-size:11.5px">${done}/${q.has.length} done</small></div>
+      ${
+        q.need.length === 0
+          ? '<span class="all">Everyone has it</span>'
+          : q.need.length === q.has.length && q.has.length > 6
+            ? `<span class="all">All ${q.has.length} scouts still need it</span>`
+            : `<div class="who">${q.need.map((s) => `<a class="chip ${s.r[k].q[q.id] ? "pend" : ""}" href="#scout-${s.i}" title="${esc(s.n)}">${esc(short(s))}</a>`).join("")}</div>`
+      }
+    </div>`;
+          })
+          .join("")}</div>`
+      : "<p>No scouts match.</p>"
+  }`);
+  }
+
+  // ---------- Eagle-required badges ----------
+  const ERN = [
+    "First Aid",
+    "Cit. in Community",
+    "Cit. in Nation",
+    "Cit. in Society",
+    "Cit. in World",
+    "Communication",
+    "Cooking",
+    "Personal Fitness",
+    "Emergency Prep. or Lifesaving",
+    "Environmental Sci. or Sustainability",
+    "Personal Mgmt.",
+    "Swimming, Hiking or Cycling",
+    "Camping",
+    "Family Life",
+  ];
+  function viewBadges() {
+    const erDone = (s) => s.er.filter((b) => b && b[1] && !b[3]).length;
+    const rows = [...S].sort(
+      (a, b) => erDone(b) - erDone(a) || b.badgeCount - a.badgeCount,
+    );
+    const cell = (b, i) => {
+      if (!b)
+        return `<span class="dot na" title="Not on this scout's record">–</span>`;
+      const nm = b[0] || ERN[i];
+      if (b[1] && !b[3])
+        return `<span class="dot d" title="${esc(nm)}: earned ${fd(b[1])}">✓</span>`;
+      if (b[1])
+        return `<span class="dot p" title="${esc(nm)}: completed ${fd(b[1])}, waiting for leader approval">✓?</span>`;
+      if (b[2] != null)
+        return `<span class="dot w num" title="${esc(nm)}: ${b[2]}% complete">${b[2]}%</span>`;
+      return `<span class="dot" title="${esc(nm)}: not started"></span>`;
+    };
+    return $(`
+  <div class="bar"><span class="note">The merit badges Eagle requires. Scouts with the most earned are listed first.</span>
+    <div class="legend"><span><i class="dot d" style="width:22px;height:16px">✓</i>Earned</span><span><i class="dot w" style="width:30px;height:16px;font-style:normal">40%</i>In progress</span><span><i class="dot p" style="width:26px;height:16px;font-style:normal">✓?</i>Waiting for approval</span><span><i class="dot" style="width:22px;height:16px"></i>Not started</span></div></div>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Scout</th>${ERN.map((n) => `<th class="v"><span>${n}</span></th>`).join("")}<th class="v"><span>Eagle-required earned</span></th><th class="v"><span>All badges earned</span></th></tr></thead>
+    <tbody>${rows.map((s) => `<tr><td class="name"><a href="#scout-${s.i}">${esc(s.n)}</a><span class="pos">${rankName(s)}</span></td>${s.er.map((b, i) => `<td class="b">${cell(b, i)}</td>`).join("")}<td class="b num">${erDone(s)}/${s.er.filter(Boolean).length}</td><td class="b num">${s.badgeCount}</td></tr>`).join("")}</tbody>
+  </table></div>
+  <p class="note">Citizenship in Society shows a dash for scouts whose record does not list it. Percentages are the share of that badge's requirements completed so far.</p>`);
+  }
+
+  // ---------- Scout record ----------
+  function viewScout(s) {
+    const n = s.stat[s.next];
+    const sec = (k) => {
+      const st = s.stat[k],
+        r = s.r[k];
+      const rows = CAT[k]
+        .filter((c) => r.ids.includes(c[0]))
+        .map((c) => {
+          const v = r.q[c[0]],
+            pend = v && v[0] === "*",
+            date = v ? v.replace("*", "") : null;
+          const cls = c[2] ? "parent" : pend ? "pend" : v ? "done" : "todo";
+          const stt = pend
+            ? `<span class="chip pend">Awaiting approval · ${fd(date)}</span>`
+            : v
+              ? `<span class="tick">✓</span> ${fd(date)}`
+              : c[2]
+                ? ""
+                : st.earned
+                  ? "Not dated"
+                  : "Not yet";
+          return `<div class="row ${cls}"><span class="id num">${c[0]}</span><span class="lab">${reqBtn(k, c[0], r.l[c[0]] || c[1])}</span><span class="st num">${stt}</span></div>`;
+        })
+        .join("");
+      return `<details ${k === s.next && !s.allDone ? "open" : ""}><summary><h3>${R[k]}</h3>${st.earned ? `<span class="earned">✓ ${st.date ? "Earned " + fd(st.date) : "Earned"}</span>` : `<span class="num" style="color:var(--ink2)">${st.done} of ${st.total}${st.pend ? ` · ${st.pend} pending` : ""}</span>`}</summary><div class="rows">${rows}</div></details>`;
+    };
+    const earned = s.b
+      .filter((b) => b[1] && !b[3])
+      .sort((a, b) => b[1].localeCompare(a[1]));
+    const prog = s.b
+      .filter((b) => !b[1] || b[3])
+      .sort((a, b) => (b[2] ?? 101) - (a[2] ?? 101));
+    const bl = (b, t) =>
+      `<div><span>${esc(b[0])}${b[4] ? ' <span class="chip">Eagle-required</span>' : ""}</span><span class="num">${t}</span></div>`;
+    return $(`
+  <button class="back" id="back">← All scouts</button>
+  <div><h2>${esc(s.n)}</h2>
+    <div class="facts" style="margin-top:6px"><span><b>${rankName(s)}</b>${s.cur >= 0 && s.r[s.cur].e ? " since " + fd(s.r[s.cur].e) : ""}</span>${s.pos ? `<span>${esc(s.pos)}</span>` : ""}${s.j ? `<span>Joined ${fd(s.j)}</span>` : ""}<span><b class="num">${s.badgeCount}</b> merit badges</span></div></div>
+  <div class="trail">${s.stat.map((st, k) => `<div><h4>${R[k]}</h4>${meterCell(st)}</div>`).join("")}</div>
+  <div class="cols">
+    <div class="stack">
+      ${s.allDone ? "" : `<div class="panel"><h3>Left for ${R[s.next]} ${nextChip(s)}</h3>${n.left.length ? `<div class="blist">${n.left.map((id) => `<div><span><span class="num" style="color:var(--muted);display:inline-block;width:28px">${id}</span>${reqBtn(s.next, id, s.lab(id))}</span><span>${s.r[s.next].q[id] ? "Awaiting approval" : ""}</span></div>`).join("")}</div>` : ""}</div>`}
+      ${R.map((_, k) => sec(k)).join("")}
+    </div>
+    <div class="stack">
+      <div class="panel"><h3>Badges in progress</h3>${prog.length ? `<div class="blist">${prog.map((b) => bl(b, b[3] ? "Awaiting approval" : b[2] + "%")).join("")}</div>` : '<span class="note">None on record.</span>'}</div>
+      <div class="panel"><h3>Badges earned (${earned.length})</h3>${earned.length ? `<div class="blist">${earned.map((b) => bl(b, fd(b[1]))).join("")}</div>` : '<span class="note">None yet.</span>'}</div>
+    </div>
+  </div>`);
+  }
+
+  // ---------- Routing ----------
+  const view = document.getElementById("view");
+  function render() {
+    const h = (location.hash || "#troop").slice(1);
+    const m = /^scout-(\d+)$/.exec(h);
+    const tab = m
+      ? "troop"
+      : ["troop", "requirements", "badges"].includes(h)
+        ? h
+        : "troop";
+    document
+      .querySelectorAll("#tabs button")
+      .forEach((b) =>
+        b.setAttribute("aria-selected", String(b.dataset.v === tab)),
+      );
+    view.replaceChildren(
+      m && S[+m[1]]
+        ? viewScout(S[+m[1]])
+        : tab === "requirements"
+          ? viewReq()
+          : tab === "badges"
+            ? viewBadges()
+            : viewTroop(),
+    );
+    if (m) window.scrollTo(0, 0);
+  }
+  document.getElementById("tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) location.hash = b.dataset.v;
+  });
+  view.addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.closest("#back")) {
+      location.hash = "troop";
+      return;
+    }
+    const so = t.closest("[data-sort]");
+    if (so) {
+      sortKey = so.dataset.sort;
+      store.set("sort", sortKey);
+      render();
+      return;
+    }
+    const rk = t.closest("[data-rank]");
+    if (rk) {
+      reqRank = +rk.dataset.rank;
+      store.set("reqRank", reqRank);
+      render();
+      return;
+    }
+    const tr = t.closest("tr[data-scout]");
+    if (tr && !t.closest("a")) location.hash = "scout-" + tr.dataset.scout;
+  });
+  view.addEventListener("change", (e) => {
+    if (e.target.id === "req-sort") {
+      reqSort = e.target.value;
+      store.set("reqSort", reqSort);
+      render();
+    }
+    if (e.target.id === "req-started") {
+      reqStarted = e.target.checked;
+      store.set("reqStarted", reqStarted ? "1" : "0");
+      render();
+    }
+  });
+  window.addEventListener("hashchange", render);
+  render();
+</script>

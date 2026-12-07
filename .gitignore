@@ -46,3 +46,6 @@ build
 # Terraform (terraform/.terraform.lock.hcl IS committed)
 .terraform/
 tfplan
+
+# Advancement tracker data: Scout names and records, never committed (scripts/advancement/README.md)
+.advancement/

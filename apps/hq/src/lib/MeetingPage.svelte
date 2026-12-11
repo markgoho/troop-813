@@ -6,11 +6,18 @@
   import { tick } from "svelte";
   import { resolve } from "$app/paths";
   import Announcer from "./Announcer.svelte";
+  import AttendanceChart from "./AttendanceChart.svelte";
   import { ApiError, type Api } from "./api";
   import type { RSVPRollbackItem, Scout } from "./contract.gen";
   import { shortDay } from "./dates";
   import { guardedActions } from "./guarded.svelte";
   import type { Live, WithId } from "./live";
+  import {
+    attendanceSeries,
+    insightText,
+    meetingInsights,
+    priorAverage,
+  } from "./meeting-insights";
   import ScoutLink from "./ScoutLink.svelte";
   import { byName, fullName } from "./scouts";
   import UndoConfirm, { loadRollback } from "./UndoConfirm.svelte";
@@ -33,6 +40,8 @@
   const meeting = live.meeting(meetingId);
   // svelte-ignore state_referenced_locally
   const scouts = live.scouts();
+  // svelte-ignore state_referenced_locally
+  const meetings = live.meetings();
 
   const checkedIn = $derived(
     $meeting.state === "ready" && $meeting.doc ? $meeting.doc.checkedIn : {},
@@ -45,6 +54,21 @@
       : [],
   );
   const isTonight = $derived(meetingId === today);
+
+  // Every Meeting, with this one as the live doc has it (it can lead the
+  // collection's snapshot by a beat).
+  const allMeetings = $derived(
+    $meetings.state === "ready" && $meeting.state === "ready" && $meeting.doc
+      ? [...$meetings.docs.filter((m) => m.id !== meetingId), $meeting.doc]
+      : [],
+  );
+  const series = $derived(attendanceSeries(allMeetings, meetingId));
+  const average = $derived(priorAverage(series));
+  const insights = $derived(
+    $scouts.state === "ready"
+      ? meetingInsights(meetingId, allMeetings, $scouts.docs, isTonight)
+      : [],
+  );
 
   let confirming = $state<string | null>(null); // scout id awaiting Yes/Cancel
   let deleting = $state(false);
@@ -159,6 +183,48 @@
       <p><a class="button" href={resolve("/(leader)")}>Open Tonight</a></p>
     {/if}
 
+    {#if $meetings.state === "error"}
+      <p class="note">Couldn't load earlier Meetings for the chart.</p>
+    {:else if series.length > 1}
+      <h2>Attendance</h2>
+      <AttendanceChart
+        points={series}
+        currentId={meetingId}
+        {average}
+        {today}
+      />
+    {/if}
+
+    {#if insights.length > 0}
+      <h2>Worth noticing</h2>
+      <ul aria-label="Worth noticing" class="insights">
+        {#each insights as i (i.scout.id)}
+          {@const here = i.recent.filter((m) => m.present).length}
+          <li>
+            <span class="name"><ScoutLink scout={i.scout} /></span>
+            <span
+              class="dots"
+              role="img"
+              aria-label="Present at {here} of the last {i.recent
+                .length} Meetings"
+            >
+              {#each i.recent as m (m.id)}
+                <span
+                  class:on={m.present}
+                  title="{shortDay(m.id)}: {m.present ? 'present' : 'missed'}"
+                ></span>
+              {/each}
+            </span>
+            <span class="said">{insightText(i)}</span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if insights.length > 0 || series.length > 1}
+      <h2>Scouts</h2>
+    {/if}
+
     {#if message}<p role="alert">{message}</p>{/if}
 
     <ul aria-label="Scouts">
@@ -226,6 +292,26 @@
 </main>
 
 <style>
+  .said {
+    flex-basis: 100%;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  /* A Scout's last few Meetings, oldest first: filled present, hollow missed. */
+  .dots {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .dots span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid var(--muted);
+  }
+  .dots span.on {
+    background: var(--fill);
+    border-color: var(--fill);
+  }
   /* A 44px tap target around the 1.5rem checkbox; the negative margins keep
      the row's height and the checkbox's place unchanged. */
   .check {

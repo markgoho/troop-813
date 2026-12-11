@@ -253,3 +253,82 @@ describe("MeetingPage delete", () => {
     ).toHaveAttribute("href", "/");
   });
 });
+
+describe("MeetingPage chart and insights", () => {
+  // Avery came 10/5 and has missed every Meeting since; Rowan is back today.
+  const history: Record<string, Record<string, string>> = {
+    "2026-10-05": { s1: "a1", s2: "a2" },
+    "2026-10-12": {},
+    "2026-10-19": {},
+    "2026-10-26": {},
+    [PAST]: { s2: "a3" },
+  };
+
+  function setupHistory() {
+    const live = fakeLive();
+    live.scoutsStore.set(ready(roster));
+    live.meetingStore(PAST).set(meeting(PAST, { checkedIn: history[PAST] }));
+    live.meetingsStore.set(
+      ready(
+        Object.entries(history).map(([id, checkedIn]) => {
+          const m = meeting(id, { checkedIn });
+          if (m.state !== "ready" || !m.doc) throw new Error("unreachable");
+          return m.doc;
+        }),
+      ),
+    );
+    render(MeetingPage, {
+      api: fakeApi(),
+      live,
+      meetingId: PAST,
+      today: TODAY,
+      onDeleted: vi.fn(),
+    });
+  }
+
+  test("charts present per Meeting, each column linking to its Meeting", async () => {
+    setupHistory();
+
+    const chart = await screen.findByRole("group", {
+      name: "Present at the last 5 Meetings",
+    });
+    const cols = within(chart).getAllByRole("link");
+    expect(cols.map((c) => c.getAttribute("aria-label"))).toEqual([
+      "Mon 10/5: 2 present",
+      "Mon 10/12: 0 present",
+      "Mon 10/19: 0 present",
+      "Mon 10/26: 0 present",
+      "Mon 11/2: 1 present",
+    ]);
+    expect(cols[0]).toHaveAttribute("href", "/meetings/2026-10-05");
+    expect(cols[4]).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("row", { name: "Mon 10/19 0" }),
+    ).toBeInTheDocument();
+  });
+
+  test("calls out missed runs and returns", async () => {
+    setupHistory();
+
+    const list = await screen.findByRole("list", { name: "Worth noticing" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Avery Quill");
+    expect(rows[0]).toHaveTextContent("has missed the past 4 Meetings");
+    expect(
+      within(rows[0]!).getByRole("img", {
+        name: "Present at 1 of the last 5 Meetings",
+      }),
+    ).toBeInTheDocument();
+    // Rowan joined 11/1 but was present 10/5, so the Meetings since count.
+    expect(rows[1]).toHaveTextContent(
+      "Rowan Fenwick is back after missing 3 Meetings",
+    );
+  });
+
+  test("with no earlier Meetings, no chart and no insights", async () => {
+    setup({ s1: "a1" });
+    expect(await box("Avery Quill")).toBeChecked();
+    expect(screen.queryByRole("heading", { name: "Attendance" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Worth noticing" })).toBeNull();
+  });
+});

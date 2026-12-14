@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Present per Meeting over the last few Meetings, as columns, this Meeting
+  // Present per Meeting over the last few Meetings, as columns, the latest
   // in the troop colour and labelled on its cap. A dashed line marks the
   // average of the Meetings before it. Each column is its Meeting's link
   // (tonight's opens Tonight) and shows its count on hover or focus; the
@@ -35,7 +35,7 @@
     average === null ? "" : `Avg ${Math.round(average * 10) / 10}`,
   );
   const mmdd = (id: string) => shortDay(id).split(" ")[1] ?? id;
-  // Dates only under the first, this and the last column; the rest are in
+  // Dates only under the first, the current and the last column; the rest are in
   // each column's tip and in the table.
   const labelled = $derived(
     new Set([points[0]?.id, currentId, points.at(-1)?.id]),
@@ -76,7 +76,6 @@
             class:start={third < 1 / 3}
             class:end={third > 2 / 3}
             href={href(p.id)}
-            aria-current={p.id === currentId ? "page" : undefined}
             aria-label="{shortDay(p.id)}: {p.present} present"
           >
             <span class="bar" style:height={pct(p.present)}>
@@ -111,7 +110,8 @@
     </table>
     {#if average !== null}
       <p>
-        Average of the Meetings before this one: {Math.round(average * 10) / 10}
+        Average of the Meetings before the latest: {Math.round(average * 10) /
+          10}
       </p>
     {/if}
   </details>
